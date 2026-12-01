@@ -5,6 +5,7 @@ import 'package:build_rent_proj/app/app_theme.dart';
 import 'package:build_rent_proj/controllers/bookings_list_controller.dart';
 import 'package:build_rent_proj/controllers/home_controller.dart';
 import 'package:build_rent_proj/model/booking_model.dart';
+import 'package:build_rent_proj/model/equipment_model.dart';
 import 'package:build_rent_proj/view/all_equipment_screen.dart';
 import 'package:build_rent_proj/view/bookings_screen.dart';
 import 'package:build_rent_proj/view/home_screen.dart';
@@ -22,6 +23,41 @@ void main() {
     mixer.updateEndDate(mixer.startDate.value);
     expect(mixer.totalAmount, 3000);
     expect(excavator.duration, 3);
+  });
+
+  testWidgets('Confirming a booking adds it to My Bookings once', (
+    tester,
+  ) async {
+    const mixer = Equipment('Concrete Mixer', 'mixer', 3000, '');
+    await tester.pumpWidget(
+      GetMaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const BookingScreen(selectedItem: mixer),
+      ),
+    );
+
+    await tester.tap(find.text('Confirm Booking'));
+    await tester.pump();
+
+    final bookings = BookingsListController.instance;
+    final added = bookings.bookings.first;
+    expect(added.equipment, same(mixer));
+    expect(added.status, 'Pending');
+    expect(added.totalAmount, 9000);
+    expect(added.endDate.difference(added.startDate).inDays, 2);
+    expect(bookings.bookings.last.totalAmount, 9000);
+
+    await tester.tap(find.text('Confirm Booking'));
+    await tester.pump();
+    expect(bookings.bookings.length, 3);
+
+    await tester.pumpWidget(
+      GetMaterialApp(theme: AppTheme.lightTheme, home: const BookingsScreen()),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Concrete Mixer'), findsWidgets);
+    expect(find.text('Rs. 9,000'), findsWidgets);
+    expect(bookings.bookings.length, 3);
   });
 
   testWidgets('Every equipment opens its own details and booking', (
@@ -121,4 +157,3 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 }
-

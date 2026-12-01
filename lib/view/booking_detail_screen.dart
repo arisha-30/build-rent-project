@@ -355,7 +355,7 @@ class _BookingScreenState extends State<BookingScreen> {
               const SizedBox(height: 25),
 
               ElevatedButton(
-                onPressed: controller.confirmBooking,
+                onPressed: () => controller.confirmBooking(selectedItem),
                 child: const Text('Confirm Booking'),
               ),
 

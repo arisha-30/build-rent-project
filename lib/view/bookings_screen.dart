@@ -10,7 +10,7 @@ class BookingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final controller = Get.put(BookingsListController());
+    final controller = BookingsListController.instance;
     return Scaffold(
       appBar: AppBar(
         backgroundColor: AppColors.navy,

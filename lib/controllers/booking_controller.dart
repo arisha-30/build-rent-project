@@ -1,5 +1,8 @@
 import 'package:get/get.dart';
 
+import '../model/equipment_model.dart';
+import 'bookings_list_controller.dart';
+
 class BookingController extends GetxController {
   BookingController({required this.pricePerDay}) {
     final now = DateTime.now();
@@ -8,6 +11,7 @@ class BookingController extends GetxController {
   }
 
   final int pricePerDay;
+  bool _submitted = false;
   final startDate = DateTime.now().obs;
   final endDate = DateTime.now().obs;
 
@@ -57,7 +61,15 @@ class BookingController extends GetxController {
     }
   }
 
-  void confirmBooking() {
+  void confirmBooking(Equipment equipment) {
+    if (_submitted) return;
+    BookingsListController.instance.addBooking(
+      equipment: equipment,
+      startDate: startDate.value,
+      endDate: endDate.value,
+      totalAmount: totalAmount,
+    );
+    _submitted = true;
     Get.snackbar('BuildRent', 'Booking request submitted');
   }
 }
