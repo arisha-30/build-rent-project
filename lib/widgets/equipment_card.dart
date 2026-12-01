@@ -1,0 +1,121 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import '../constants/app_colors.dart';
+import '../controllers/home_controller.dart';
+import '../model/equipment_model.dart';
+import '../view/equipment_detail_screen.dart';
+
+class EquipmentCard extends StatelessWidget {
+  const EquipmentCard({
+    super.key,
+    required this.item,
+    required this.controller,
+  });
+  final Equipment item;
+  final HomeController controller;
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: AppColors.lightBackground,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.lightSurface2),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => Get.to(() => EquipmentDetailScreen(selectedItem: item)),
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Stack(
+                alignment: Alignment.topRight,
+                children: [
+                  Image.asset(
+                    'assets/images/${item.photo}.png',
+                    width: double.infinity,
+                    height: 150,
+                    fit: BoxFit.cover,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Obx(() {
+                      final saved = controller.isSaved(item);
+                      return IconButton(
+                        tooltip: saved
+                            ? 'Remove from favorites'
+                            : 'Add to favorites',
+                        onPressed: () => controller.toggleFavorite(item),
+                        icon: CircleAvatar(
+                          radius: 15,
+                          backgroundColor: AppColors.lightSurface,
+                          child: Icon(
+                            saved ? Icons.favorite : Icons.favorite_border,
+                            size: 18,
+                            color: saved ? Colors.red : AppColors.navy,
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 8, 6, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.name,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.navy,
+                      ),
+                    ),
+                    const Icon(Icons.star, size: 18, color: Colors.amber),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${item.price} / day',
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.navy,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFCDF2CD),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: const Text(
+                            'Available',
+                            style: TextStyle(
+                              color: AppColors.available,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
