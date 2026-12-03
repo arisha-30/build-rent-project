@@ -1,115 +1,80 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:build_rent_proj/constants/app_colors.dart';
-import 'package:build_rent_proj/controllers/profile_controller.dart';
-import 'package:build_rent_proj/view/bookings_screen.dart';
+
+import '../constants/app_colors.dart';
+import '../controllers/auth_controller.dart';
+import '../controllers/rental_store.dart';
+import '../model/equipment_model.dart';
+import 'bookings_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
-  ProfileScreen({super.key});
-
-  final controller = Get.put(ProfileController());
-
+  const ProfileScreen({super.key});
   @override
-  Widget build(BuildContext context) {
-   
-    return Scaffold(
-      appBar: AppBar(
-        actions: [
-          IconButton(
-            onPressed: () => controller.showMessage('Settings coming soon'),
-            icon: const Icon(Icons.settings),
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('My Profile'),
+      actions: [
+        IconButton(
+          tooltip: 'Change theme',
+          onPressed: () => Get.changeThemeMode(
+            Get.isDarkMode ? ThemeMode.light : ThemeMode.dark,
           ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            const CircleAvatar(radius: 28, child: Text('S')),
-            const SizedBox(height: 8),
-            Text(
-              controller.name,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            Text(controller.email),
-            const SizedBox(height: 20),
-
-            // Bookings and Total Spent
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: 16),
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: AppColors.navy,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  Expanded(child: _stat('${controller.bookings}', 'Bookings')),
-                  Expanded(
-                    child: _stat('Rs. ${controller.totalSpent}', 'Total Spent'),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 15),
-
-            ListTile(
-              leading: const Icon(Icons.calendar_month),
-              title: const Text('My Bookings'),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-              onTap: () => controller.showMessage('My Bookings coming soon'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.account_balance_wallet),
-              title: const Text('My Wallet'),
-              trailing: Text('Rs. ${controller.wallet}'),
-              onTap: () => controller.showMessage('My Wallet coming soon'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.notifications_none),
-              title: const Text('Notifications'),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-              onTap: () => controller.showMessage('Notifications coming soon'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.help_outline),
-              title: const Text('Help & Support'),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-              onTap: () => controller.showMessage('Help coming soon'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.info_outline),
-              title: const Text('About App'),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-              onTap: () => controller.showMessage('About App coming soon'),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: OutlinedButton(
-                onPressed: () => controller.showMessage('Logout coming soon'),
-                child: const Text(
-                  'Logout',
-                  style: TextStyle(color: AppColors.orange),
-                ),
-              ),
-            ),
-         
-       
-         
-          ],
+          icon: const Icon(Icons.brightness_6_outlined),
         ),
-      ),
-      
-    );
-  }
-
-  Widget _stat(String value, String title) {
-    const style = TextStyle(color: Colors.white, fontWeight: FontWeight.bold);
-
-    return Column(
-      children: [
-        Text(value, style: style, textAlign: TextAlign.center),
-        Text(title, style: style, textAlign: TextAlign.center),
       ],
-    );
-  }
+    ),
+    body: ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const CircleAvatar(radius: 32, child: Text('S')),
+        const SizedBox(height: 12),
+        Text(
+          AuthController.instance.currentAccount.value?.name ?? 'Customer',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+        ),
+        Text(
+          AuthController.instance.currentAccount.value?.email ?? '',
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 24),
+        Obx(() {
+          final bookings = RentalStore.instance.customerBookings;
+          final total = bookings
+              .where(
+                (b) => ['Confirmed', 'Active', 'Completed'].contains(b.status),
+              )
+              .fold(0, (sum, b) => sum + b.totalAmount);
+          return Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: AppColors.navy,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Text(
+              '${bookings.length} Bookings\n${Equipment.money(total)} in approved rentals',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.lightSurface,
+                fontSize: 18,
+                height: 1.8,
+              ),
+            ),
+          );
+        }),
+        const SizedBox(height: 16),
+        ListTile(
+          leading: const Icon(Icons.calendar_month),
+          title: const Text('My Bookings'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Get.to(() => const BookingsScreen()),
+        ),
+        const SizedBox(height: 24),
+        OutlinedButton(
+          onPressed: AuthController.instance.logout,
+          child: const Text('Logout'),
+        ),
+      ],
+    ),
+  );
 }

@@ -1,92 +1,54 @@
-import 'package:build_rent_proj/view/login_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../constants/app_colors.dart';
+import '../model/account_model.dart';
+import '../repositories/auth_repository.dart';
+import '../view/login_screen.dart';
+import 'auth_controller.dart';
 
 class SignupController extends GetxController {
-  RxBool isPasswordHidden = true.obs;
-  RxBool isConfirmPasswordHidden = true.obs;
-
-  final TextEditingController firstNameController = TextEditingController();
-
-  final TextEditingController lastNameController = TextEditingController();
-
-  final TextEditingController emailController = TextEditingController();
-
-  final TextEditingController passwordController = TextEditingController();
-
-  final TextEditingController confirmPasswordController =
-      TextEditingController();
-
-  // Password Visibility
-  void togglePassword() {
-    isPasswordHidden.value = !isPasswordHidden.value;
-  }
-
-  // Confirm Password Visibility
-  void toggleConfirmPassword() {
-    isConfirmPasswordHidden.value = !isConfirmPasswordHidden.value;
-  }
-
-  // Signup Function
-  void signup() {
-    final firstName = firstNameController.text.trim();
-    final lastName = lastNameController.text.trim();
-    final email = emailController.text.trim().toLowerCase();
-    final password = passwordController.text;
-    final confirmPassword = confirmPasswordController.text;
-
-    if (firstName.isEmpty) {
-      Get.snackbar(
-        "Invalid First Name",
-        "Please enter your first name",
-        backgroundColor: AppColors.snackbar,
-        colorText: AppColors.lightSurface,
-      );
+  final isPasswordHidden = true.obs,
+      isConfirmPasswordHidden = true.obs,
+      isLoading = false.obs;
+  final role = AccountRole.customer.obs;
+  final firstNameController = TextEditingController(),
+      lastNameController = TextEditingController(),
+      emailController = TextEditingController(),
+      passwordController = TextEditingController(),
+      confirmPasswordController = TextEditingController();
+  void togglePassword() => isPasswordHidden.toggle();
+  void toggleConfirmPassword() => isConfirmPasswordHidden.toggle();
+  Future<void> signup() async {
+    if (isLoading.value) return;
+    if (passwordController.text != confirmPasswordController.text) {
+      Get.snackbar('Password mismatch', 'Passwords do not match.');
       return;
-    } else if (lastName.isEmpty) {
-      Get.snackbar(
-        "Invalid Last Name",
-        "Please enter your last name",
-        backgroundColor: AppColors.snackbar,
-        colorText: AppColors.lightSurface,
+    }
+    isLoading.value = true;
+    try {
+      final account = await AuthController.instance.register(
+        firstName: firstNameController.text,
+        lastName: lastNameController.text,
+        email: emailController.text,
+        password: passwordController.text,
+        role: role.value,
       );
-      return;
-    } else if (password.isEmpty) {
+      if (isClosed) return;
+      // Pass data to a fresh screen instead of reusing a controller on a route
+      // that offAll is about to remove and dispose.
+      Get.offAll(() => LoginScreen(initialEmail: account.email));
       Get.snackbar(
-        "Invalid Password",
-        "Please enter your password",
-        backgroundColor: AppColors.snackbar,
-        colorText: AppColors.lightSurface,
+        'Account created',
+        'Your ${account.role.name} account is ready. Sign in with your email and password.',
       );
-      return;
-    } else if (confirmPassword.isEmpty) {
-      Get.snackbar(
-        "Confirm Password",
-        "Please confirm your password",
-        backgroundColor: AppColors.snackbar,
-        colorText: AppColors.lightSurface,
-      );
-      return;
-    } else if (password != confirmPassword) {
-      Get.snackbar(
-        "Password Mismatch",
-        "Passwords do not match",
-        backgroundColor: AppColors.snackbar,
-        colorText: AppColors.lightSurface,
-      );
-      return;
-    } else {
-      Get.back();
-
-      Get.snackbar(
-        "Success",
-        "Account Created!!",
-        backgroundColor: AppColors.snackbar,
-        colorText: AppColors.lightSurface,
-      );
-      Get.off(() => LoginScreen());
+    } on AuthException catch (e) {
+      if (isClosed) return;
+      Get.snackbar('Unable to create account', e.message);
+    } catch (_) {
+      if (isClosed) return;
+      Get.snackbar('Unable to create account', 'Please try again.');
+    } finally {
+      if (!isClosed) isLoading.value = false;
     }
   }
 

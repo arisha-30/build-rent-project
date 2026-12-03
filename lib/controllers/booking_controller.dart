@@ -63,12 +63,16 @@ class BookingController extends GetxController {
 
   void confirmBooking(Equipment equipment) {
     if (_submitted) return;
-    BookingsListController.instance.addBooking(
+    final error = BookingsListController.instance.addBooking(
       equipment: equipment,
       startDate: startDate.value,
       endDate: endDate.value,
       totalAmount: totalAmount,
     );
+    if (error != null) {
+      Get.snackbar('Unable to book', error);
+      return;
+    }
     _submitted = true;
     Get.snackbar('BuildRent', 'Booking request submitted');
   }

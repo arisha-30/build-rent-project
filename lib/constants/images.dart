@@ -1,4 +1,15 @@
 class Images {
+  static const equipment = <String, String>{
+    'excavator': excavatorImage,
+    'hitachi': hitachiImage,
+    'komatsu': komatsuImage,
+    'mixer': mixerImage,
+    'crane': craneImage,
+    'category_1': category_1,
+    'category_3': category_3,
+    'category_4': category_4,
+    'category_5': category_5,
+  };
   static const _path = "assets/images";
   static const category_0 = "$_path/category_0.png";
   static const category_1 = "$_path/category_1.png";

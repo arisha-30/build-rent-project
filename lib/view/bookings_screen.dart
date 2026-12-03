@@ -4,6 +4,8 @@ import 'package:get/get.dart';
 import '../constants/app_colors.dart';
 import '../controllers/bookings_list_controller.dart';
 import '../model/booking_model.dart';
+import '../controllers/rental_store.dart';
+import 'admin/admin_widgets.dart';
 
 class BookingsScreen extends StatelessWidget {
   const BookingsScreen({super.key});
@@ -32,11 +34,11 @@ class BookingsScreen extends StatelessWidget {
                   child: Obx(
                     () => TextButton(
                       style: TextButton.styleFrom(
-                        foregroundColor: Colors.white,
+                        foregroundColor: AppColors.lightSurface,
                         backgroundColor:
                             controller.selectedFilter.value == filter
                             ? AppColors.orange
-                            : const Color(0xFF263C60),
+                            : AppColors.darkSurface2,
                       ),
                       onPressed: () => controller.selectedFilter.value = filter,
                       child: Text(filter),
@@ -94,7 +96,6 @@ class _BookingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pending = booking.status == 'Pending';
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
@@ -113,7 +114,7 @@ class _BookingCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Image.asset(
-                  'assets/images/${booking.equipment.photo}.png',
+                  booking.equipment.image,
                   width: 96,
                   height: 96,
                   fit: BoxFit.cover,
@@ -135,22 +136,7 @@ class _BookingCard extends StatelessWidget {
                               fontSize: 16,
                             ),
                           ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: pending
-                                  ? Colors.amber.shade100
-                                  : Colors.green.shade100,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              booking.status,
-                              style: const TextStyle(color: AppColors.navy),
-                            ),
-                          ),
+                          StatusBadge(booking.status),
                         ],
                       ),
                       const SizedBox(height: 8),
@@ -169,15 +155,40 @@ class _BookingCard extends StatelessWidget {
             Column(
               spacing: 8,
               children: [
-                OutlinedButton(
-                  onPressed: () => Get.snackbar(
-                    'BuildRent',
-                    pending
-                        ? 'Cancellation coming soon'
-                        : 'Tracking coming soon',
+                if (['Pending', 'Confirmed'].contains(booking.status))
+                  OutlinedButton(
+                    onPressed: () async {
+                      final confirm = await Get.dialog<bool>(
+                        AlertDialog(
+                          title: const Text('Cancel booking?'),
+                          content: const Text(
+                            'This request will also be cancelled for the owner.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Get.back(result: false),
+                              child: const Text('Keep Booking'),
+                            ),
+                            TextButton(
+                              onPressed: () => Get.back(result: true),
+                              child: const Text('Cancel Booking'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirm == true) {
+                        final error = RentalStore.instance.changeStatus(
+                          booking.id,
+                          'Cancelled',
+                          admin: false,
+                        );
+                        if (error != null) {
+                          Get.snackbar('Unable to cancel', error);
+                        }
+                      }
+                    },
+                    child: const Text('Cancel'),
                   ),
-                  child: Text(pending ? 'Cancel' : 'Track'),
-                ),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.navy,

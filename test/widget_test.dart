@@ -5,6 +5,7 @@ import 'package:build_rent_proj/app/app_theme.dart';
 import 'package:build_rent_proj/controllers/bookings_list_controller.dart';
 import 'package:build_rent_proj/controllers/home_controller.dart';
 import 'package:build_rent_proj/model/booking_model.dart';
+import 'package:build_rent_proj/controllers/rental_store.dart';
 import 'package:build_rent_proj/model/equipment_model.dart';
 import 'package:build_rent_proj/view/all_equipment_screen.dart';
 import 'package:build_rent_proj/view/bookings_screen.dart';
@@ -12,7 +13,7 @@ import 'package:build_rent_proj/view/home_screen.dart';
 import 'package:build_rent_proj/widgets/equipment_card.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 void main() {
   test('Booking totals use the selected rate and independent dates', () {
@@ -41,7 +42,7 @@ void main() {
 
     final bookings = BookingsListController.instance;
     final added = bookings.bookings.first;
-    expect(added.equipment, same(mixer));
+    expect(added.equipment.id, mixer.id);
     expect(added.status, 'Pending');
     expect(added.totalAmount, 9000);
     expect(added.endDate.difference(added.startDate).inDays, 2);
@@ -49,15 +50,17 @@ void main() {
 
     await tester.tap(find.text('Confirm Booking'));
     await tester.pump();
-    expect(bookings.bookings.length, 3);
+    expect(bookings.bookings.length, 1);
 
+    Get.closeAllSnackbars();
+    await tester.pumpAndSettle();
     await tester.pumpWidget(
       GetMaterialApp(theme: AppTheme.lightTheme, home: const BookingsScreen()),
     );
     await tester.pumpAndSettle();
     expect(find.text('Concrete Mixer'), findsWidgets);
     expect(find.text('Rs. 9,000'), findsWidgets);
-    expect(bookings.bookings.length, 3);
+    expect(bookings.bookings.length, 1);
   });
 
   testWidgets('Every equipment opens its own details and booking', (
@@ -70,7 +73,12 @@ void main() {
         GetMaterialApp(theme: AppTheme.lightTheme, home: AllEquipmentScreen()),
       );
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text(item.name), 200);
+      await tester.dragUntilVisible(
+        find.text(item.name).hitTestable(),
+        find.byType(ListView).last,
+        const Offset(0, -150),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text(item.name));
       await tester.pumpAndSettle();
       final details = tester.widget<EquipmentDetailScreen>(
@@ -82,10 +90,7 @@ void main() {
       await tester.pumpAndSettle();
       final booking = tester.widget<BookingScreen>(find.byType(BookingScreen));
       expect(booking.selectedItem, same(item));
-      expect(
-        find.text('Rs. ' + (item.pricePerDay * 3).toString()),
-        findsOneWidget,
-      );
+      expect(find.text('Rs. ${item.pricePerDay * 3}'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       Get.reset();
@@ -108,7 +113,16 @@ void main() {
     );
     await tester.pump();
     expect(controller.isSaved(controller.equipment.first), isTrue);
-    await tester.scrollUntilVisible(find.text('Concrete Mixer'), 250);
+    await tester.scrollUntilVisible(
+      find.text('Concrete Mixer'),
+      250,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView).last,
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     expect(find.text('Concrete Mixer'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -120,7 +134,16 @@ void main() {
       GetMaterialApp(theme: AppTheme.lightTheme, home: HomeScreen()),
     );
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Concrete Mixer'), 250);
+    await tester.scrollUntilVisible(
+      find.text('Concrete Mixer'),
+      250,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView).last,
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     expect(find.byType(EquipmentCard), findsWidgets);
     expect(find.text('Concrete Mixer'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -129,6 +152,8 @@ void main() {
   testWidgets('Booking list filters and renders newly added data', (
     tester,
   ) async {
+    Get.closeAllSnackbars();
+    await tester.pumpAndSettle();
     await tester.pumpWidget(
       GetMaterialApp(theme: AppTheme.lightTheme, home: const BookingsScreen()),
     );
@@ -140,7 +165,7 @@ void main() {
     controller.bookings.add(
       Booking(
         id: 'new-booking',
-        equipment: controller.bookings.first.equipment,
+        equipment: RentalStore.instance.equipment[2],
         startDate: DateTime(2026, 12, 1),
         endDate: DateTime(2026, 12, 2),
         status: 'Active',

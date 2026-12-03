@@ -5,10 +5,30 @@ import 'package:get/get.dart';
 import '../constants/app_colors.dart';
 import '../controllers/login_controller.dart';
 
-class LoginScreen extends StatelessWidget {
-  LoginScreen({super.key});
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key, this.initialEmail});
+  final String? initialEmail;
 
-  final LoginController controller = Get.put(LoginController());
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  late final LoginController controller;
+
+  @override
+  void initState() {
+    super.initState();
+    // Form controllers belong to this screen, not the global GetX registry.
+    controller = LoginController(initialEmail: widget.initialEmail);
+    controller.onStart();
+  }
+
+  @override
+  void dispose() {
+    controller.onDelete();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -140,30 +160,16 @@ class LoginScreen extends StatelessWidget {
 
                     const SizedBox(height: 22),
 
-                    // Login Button
-                    ElevatedButton(
-                      onPressed: () {
-                        controller.login();
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.orange,
-                        minimumSize: const Size(double.infinity, 48),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(13),
-                        ),
-                      ),
-                      child: const Text(
-                        'Login',
-                        style: TextStyle(
-                          fontSize: 16,
-                          height: 1.18,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.lightSurface,
+                    Obx(
+                      () => ElevatedButton(
+                        onPressed: controller.isLoading.value
+                            ? null
+                            : controller.login,
+                        child: Text(
+                          controller.isLoading.value ? 'Signing in…' : 'Login',
                         ),
                       ),
                     ),
-
                     const SizedBox(height: 18),
 
                     // OR Divider

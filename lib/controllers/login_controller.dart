@@ -1,78 +1,48 @@
-import 'package:build_rent_proj/controllers/signup_controller.dart';
-import 'package:build_rent_proj/view/bottom_navigation_bar.dart';
-import 'package:build_rent_proj/view/signup_screen.dart';
-import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:flutter/material.dart';
 
-import '../constants/app_colors.dart';
-import '../view/home_screen.dart';
+import '../view/bottom_navigation_bar.dart';
+import '../view/admin/admin_shell.dart';
+import '../view/signup_screen.dart';
+import 'auth_controller.dart';
 
 class LoginController extends GetxController {
-  RxBool rememberMe = false.obs;
-  RxBool isPasswordHidden = true.obs;
-
-  final String userEmail = "user@gmail.com";
-  final String userPassword = "user123";
-
-  final TextEditingController emailController = TextEditingController(text: 'User@gmail.com');
-
-  final TextEditingController passwordController = TextEditingController(text: 'user123');
-
-  // Password Visibility
-  void togglePassword() {
-    isPasswordHidden.value = !isPasswordHidden.value;
-  }
-
-  // Remember Me
-  void changeRememberMe(bool? value) {
-    rememberMe.value = value ?? false;
-  }
-
-  // Forgot Password
-  void forgotPassword() {
-    Get.snackbar(
-      "Password Recovery",
-      "Password recovery is not connected yet",
-      backgroundColor: AppColors.snackbar,
-      colorText: AppColors.lightSurface,
+  LoginController({String? initialEmail})
+    : emailController = TextEditingController(
+        text: initialEmail ?? AuthController.userEmail,
+      ),
+      passwordController = TextEditingController(
+        text: initialEmail == null ? AuthController.userPassword : '',
+      );
+  final rememberMe = false.obs,
+      isPasswordHidden = true.obs,
+      isLoading = false.obs;
+  final TextEditingController emailController;
+  final TextEditingController passwordController;
+  void togglePassword() => isPasswordHidden.toggle();
+  void changeRememberMe(bool? value) => rememberMe.value = value ?? false;
+  void forgotPassword() => Get.snackbar(
+    'Password recovery',
+    'Password recovery will be available when the authentication server is connected.',
+  );
+  void newAccount() => Get.to(() => SignupScreen());
+  Future<void> login() async {
+    if (isLoading.value) return;
+    isLoading.value = true;
+    final auth = AuthController.instance;
+    final success = await auth.authenticate(
+      emailController.text,
+      passwordController.text,
     );
-  }
-
-  void newAccount() {
-    Get.off(() => SignupScreen());
-  }
-
-  // Login Function
-  void login() {
-    final email = emailController.text.toLowerCase();
-    final password = passwordController.text;
-
-    if (email != userEmail) {
-      Get.snackbar(
-        "Invalid Email",
-        "Login with Registered Email",
-        backgroundColor: AppColors.snackbar,
-        colorText: AppColors.lightSurface,
-      );
+    if (isClosed) return;
+    isLoading.value = false;
+    if (!success) {
+      Get.snackbar('Unable to sign in', auth.error.value);
       return;
-    } else if (password != userPassword) {
-      Get.snackbar(
-        "Invalid Password",
-        "Enter valid password",
-        backgroundColor: AppColors.snackbar,
-        colorText: AppColors.lightSurface,
-      );
-      return;
-    } else {
-      Get.off(() => Bottomnavigationbar());
-
-      Get.snackbar(
-        "Welcome!!",
-        "Login Successfully",
-        backgroundColor: AppColors.snackbar,
-        colorText: AppColors.lightSurface,
-      );
     }
+    Get.offAll(
+      () => auth.isVendor ? const AdminShell() : const Bottomnavigationbar(),
+    );
   }
 
   @override

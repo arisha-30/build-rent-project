@@ -19,9 +19,11 @@ class EquipmentCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: AppColors.lightBackground,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.lightSurface2),
+        border: Border.all(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        ),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -35,7 +37,7 @@ class EquipmentCard extends StatelessWidget {
                 alignment: Alignment.topRight,
                 children: [
                   Image.asset(
-                    'assets/images/${item.photo}.png',
+                    item.image,
                     width: double.infinity,
                     height: 150,
                     fit: BoxFit.cover,
@@ -55,7 +57,7 @@ class EquipmentCard extends StatelessWidget {
                           child: Icon(
                             saved ? Icons.favorite : Icons.favorite_border,
                             size: 18,
-                            color: saved ? Colors.red : AppColors.navy,
+                            color: saved ? AppColors.error : AppColors.navy,
                           ),
                         ),
                       );
@@ -70,23 +72,23 @@ class EquipmentCard extends StatelessWidget {
                   children: [
                     Text(
                       item.name,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.navy,
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
-                    const Icon(Icons.star, size: 18, color: Colors.amber),
+                    const Icon(Icons.star, size: 18, color: AppColors.pending),
                     const SizedBox(height: 6),
                     Row(
                       children: [
                         Expanded(
                           child: Text(
                             '${item.price} / day',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.bold,
-                              color: AppColors.navy,
+                              color: Theme.of(context).colorScheme.onSurface,
                             ),
                           ),
                         ),
@@ -96,13 +98,19 @@ class EquipmentCard extends StatelessWidget {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFCDF2CD),
+                            color:
+                                (item.available
+                                        ? AppColors.success
+                                        : AppColors.error)
+                                    .withAlpha(25),
                             borderRadius: BorderRadius.circular(20),
                           ),
-                          child: const Text(
-                            'Available',
+                          child: Text(
+                            item.available ? 'Available' : 'Unavailable',
                             style: TextStyle(
-                              color: AppColors.available,
+                              color: item.available
+                                  ? AppColors.success
+                                  : AppColors.error,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
