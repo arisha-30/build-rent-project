@@ -1,40 +1,107 @@
-import '../model/equipment_model.dart';
-import '../controllers/rental_store.dart';
 
-import 'package:build_rent_proj/controllers/equipment_detail_controller.dart';
-import 'package:build_rent_proj/view/booking_detail_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../model/equipment_model.dart';
+import '../controllers/equipment_detail_controller.dart';
 import '../app/app_theme.dart';
+import 'booking_detail_screen.dart';
 
 class EquipmentDetailScreen extends StatelessWidget {
-  EquipmentDetailScreen({super.key, required this.selectedItem});
+  EquipmentDetailScreen({
+    super.key,
+    required this.selectedItem,
+  });
 
   final Equipment selectedItem;
 
-  final controller = Get.put(EquipmentDetailController());
+  late final controller = Get.put(
+    EquipmentDetailController(selectedItem),
+    tag: selectedItem.id,
+  );
 
   @override
   Widget build(BuildContext context) {
-    return Obx(() {
-      final selectedItem =
-          RentalStore.instance.findEquipment(this.selectedItem.id) ??
-          this.selectedItem;
-      return Scaffold(
-        body: SafeArea(
-          child: SingleChildScrollView(
+    return Scaffold(
+      body: SafeArea(
+        child: Obx(() {
+          if (controller.isLoading.value ||
+              controller.errorMessage.value.isNotEmpty) {
+            return Column(
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: IconButton(
+                    onPressed: Get.back,
+                    icon: const Icon(Icons.arrow_back),
+                  ),
+                ),
+                Expanded(
+                  child: Center(
+                    child: controller.isLoading.value
+                        ? const CircularProgressIndicator()
+                        : Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Text(
+                                'Unable to load equipment details',
+                              ),
+                              const SizedBox(height: 10),
+                              ElevatedButton(
+                                onPressed: controller.fetchEquipmentDetails,
+                                child: const Text('Retry'),
+                              ),
+                            ],
+                          ),
+                  ),
+                ),
+              ],
+            );
+          }
+
+          final selectedItem =
+              controller.equipment.value ?? this.selectedItem;
+
+          return SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Stack(
                   children: [
-                    Image.asset(
-                      selectedItem.image,
-                      height: 230,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                    ),
+                    selectedItem.isNetworkImage
+                        ? Image.network(
+                            selectedItem.photo,
+                            height: 230,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                            loadingBuilder: (context, child, progress) {
+                              if (progress == null) {
+                                return child;
+                              }
+
+                              return const SizedBox(
+                                height: 230,
+                                width: double.infinity,
+                                child: Center(
+                                  child: CircularProgressIndicator(),
+                                ),
+                              );
+                            },
+                            errorBuilder: (context, error, stackTrace) {
+                              return Image.asset(
+                                selectedItem.image,
+                                height: 230,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                              );
+                            },
+                          )
+                        : Image.asset(
+                            selectedItem.image,
+                            height: 230,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                          ),
                     Positioned(
                       top: 12,
                       left: 12,
@@ -56,51 +123,57 @@ class EquipmentDetailScreen extends StatelessWidget {
                     children: [
                       Text(
                         selectedItem.name,
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurface,
-                          fontWeight: FontWeight.bold,
-                        ),
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleLarge
+                            ?.copyWith(
+                              color: Theme.of(context).colorScheme.onSurface,
+                              fontWeight: FontWeight.bold,
+                            ),
                       ),
                       const SizedBox(height: 5),
-                      Row(
-                        children: [
-                          Icon(Icons.star, color: AppColors.pending, size: 18),
-                          SizedBox(width: 5),
-                          Text(
-                            selectedItem.rating.isEmpty
-                                ? 'No reviews yet'
-                                : selectedItem.rating,
-                          ),
-                        ],
-                      ),
+                      if (selectedItem.rating.isNotEmpty)
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.star,
+                              color: AppColors.pending,
+                              size: 18,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(selectedItem.rating),
+                          ],
+                        )
+                      else
+                        const Text('Not rated yet'),
                       const SizedBox(height: 10),
                       Row(
                         children: [
                           Text(
                             selectedItem.price,
-                            style: TextStyle(
+                            style: const TextStyle(
                               color: AppColors.orange,
                               fontSize: 22,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-                          Text(' / day'),
+                          const Text(' / day'),
                         ],
                       ),
                       const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Spacer(),
-                          Text(
-                            selectedItem.available
-                                ? 'Available'
-                                : 'Unavailable',
-                            style: TextStyle(
-                              color: AppColors.success,
-                              fontWeight: FontWeight.bold,
-                            ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          selectedItem.available
+                              ? 'Available'
+                              : 'Unavailable',
+                          style: TextStyle(
+                            color: selectedItem.available
+                                ? AppColors.success
+                                : AppColors.error,
+                            fontWeight: FontWeight.bold,
                           ),
-                        ],
+                        ),
                       ),
                       const SizedBox(height: 18),
                       const Text(
@@ -113,13 +186,73 @@ class EquipmentDetailScreen extends StatelessWidget {
                       const SizedBox(height: 6),
                       Text(selectedItem.description),
                       const SizedBox(height: 20),
-
+                      const Text(
+                        'Equipment Information',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          const Icon(Icons.category_outlined),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Category: ${selectedItem.category}',
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          const Icon(Icons.location_on_outlined),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Location: ${selectedItem.location}',
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          const Icon(Icons.build_outlined),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Condition: ${selectedItem.condition}',
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          const Icon(Icons.storefront_outlined),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              controller.vendorName.value.isEmpty
+                                  ? 'Vendor: Not available'
+                                  : 'Vendor: ${controller.vendorName.value}',
+                            ),
+                          ),
+                        ],
+                      ),
                       const SizedBox(height: 22),
                       ElevatedButton(
                         onPressed: !selectedItem.available
                             ? null
+
                             : () => Get.to(
-                                () => BookingScreen(selectedItem: selectedItem),
+                              
+                                () => BookingScreen(
+                                  selectedItem: selectedItem,
+                                ),
                               ),
                         child: const Text('Book Now'),
                       ),
@@ -129,9 +262,9 @@ class EquipmentDetailScreen extends StatelessWidget {
                 ),
               ],
             ),
-          ),
-        ),
-      );
-    });
+          );
+        }),
+      ),
+    );
   }
 }

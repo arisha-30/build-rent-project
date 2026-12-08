@@ -1,42 +1,100 @@
-import 'package:get/get.dart';
 
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:get/get.dart';
+import 'package:http/http.dart' as http;
+
+import '../constants/api_constants.dart';
 import '../model/account_model.dart';
-import '../repositories/auth_repository.dart';
-import '../repositories/local_auth_repository.dart';
 import '../view/login_screen.dart';
 import 'home_controller.dart';
 import 'bookings_list_controller.dart';
 import 'admin_controller.dart';
 
-class AuthController extends GetxService {
-  AuthController({AuthRepository? repository})
-    : repository = repository ?? LocalAuthRepository();
-  final AuthRepository repository;
-  static const adminEmail = LocalAuthRepository.vendorEmail;
-  static const adminPassword = LocalAuthRepository.vendorPassword;
-  static const userEmail = LocalAuthRepository.customerEmail;
-  static const userPassword = LocalAuthRepository.customerPassword;
-  static AuthController get instance => Get.isRegistered<AuthController>()
-      ? Get.find<AuthController>()
-      : Get.put(AuthController(), permanent: true);
+class AuthException implements Exception {
+  const AuthException(this.message);
+
+  final String message;
+}
+
+class AuthController extends GetxController {
+  static AuthController get instance => Get.find<AuthController>();
+
   final currentAccount = Rxn<Account>();
-  // Compatibility with existing owner screens; this flag means vendor, not platform admin.
   final isAdmin = false.obs;
-  bool get isVendor => currentAccount.value?.role == AccountRole.vendor;
   final error = ''.obs;
+  final isLoggingOut = false.obs;
+
+  String? accessToken;
+  String? refreshToken;
+
+  Future<bool>? _refreshRequest;
+  DateTime? _expiresAt;
+
+  int sessionVersion = 0;
+
+  bool get isVendor =>
+      currentAccount.value?.role == AccountRole.vendor;
+
+  Map<String, String> get jsonHeaders => {
+    'Accept': 'application/json',
+    'Content-Type': 'application/json',
+    'ngrok-skip-browser-warning': 'true',
+  };
+
+  void _saveTokens(Map<String, dynamic> data) {
+    final newAccessToken = data['accessToken'] as String;
+    final newRefreshToken = data['refreshToken'] as String;
+    final expiresIn = (data['expiresIn'] as num).toInt();
+
+    accessToken = newAccessToken;
+    refreshToken = newRefreshToken;
+    _expiresAt = DateTime.now().add(Duration(seconds: expiresIn));
+  }
+
   Future<bool> authenticate(String email, String password) async {
     error.value = '';
+
     try {
-      final account = await repository.signIn(email: email, password: password);
+      final response = await http.post(
+        Uri.parse(ApiConstants.login),
+        headers: jsonHeaders,
+        body: jsonEncode({
+          'email': email.trim().toLowerCase(),
+          'password': password,
+        }),
+      ).timeout(const Duration(seconds: 15));
+
+      final result = jsonDecode(response.body);
+
+      if (response.statusCode != 200) {
+        error.value = result['error']?['message'] ?? 'Login failed.';
+        return false;
+      }
+
+      final data = Map<String, dynamic>.from(result['data']);
+      final account = Account.fromJson(data['account']);
+
+      _saveTokens(data);
+
+      sessionVersion++;
       _clearAccountState();
+
       currentAccount.value = account;
       isAdmin.value = account.role == AccountRole.vendor;
+
       return true;
-    } on AuthException catch (e) {
-      error.value = e.message;
+    } on TimeoutException {
+      error.value = 'Request timed out. Please try again.';
+    } on http.ClientException {
+      error.value = 'Check your backend and ngrok connection.';
+    } on FormatException {
+      error.value = 'Invalid server response.';
     } catch (_) {
       error.value = 'Unable to sign in. Please try again.';
     }
+
     return false;
   }
 
@@ -46,41 +104,302 @@ class AuthController extends GetxService {
     required String email,
     required String password,
     required AccountRole role,
-  }) => repository.signUp(
-    firstName: firstName,
-    lastName: lastName,
-    email: email,
-    password: password,
-    role: role,
-  );
-  void _clearAccountState() {
-    if (Get.isRegistered<HomeController>()) {
-      final c = Get.find<HomeController>();
-      c.favoritePhotos.clear();
-      c.search.value = '';
-      c.category.value = 'All';
-    }
-    if (Get.isRegistered<BookingsListController>())
-      Get.find<BookingsListController>().selectedFilter.value = 'All';
-    if (Get.isRegistered<AdminController>()) {
-      final c = Get.find<AdminController>();
-      c.tab.value = 0;
-      c.requestFilter.value = 'Pending';
-      c.rentalFilter.value = 'All';
-      c.search.value = '';
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse(ApiConstants.register),
+        headers: jsonHeaders,
+        body: jsonEncode({
+          'firstName': firstName.trim(),
+          'lastName': lastName.trim(),
+          'email': email.trim().toLowerCase(),
+          'password': password,
+          'role': role.name,
+        }),
+      ).timeout(const Duration(seconds: 15));
+
+      final result = jsonDecode(response.body);
+
+      if (response.statusCode != 201) {
+        throw AuthException(
+          result['error']?['message'] ?? 'Registration failed.',
+        );
+      }
+
+      final data = result['data'];
+      final account = Account.fromJson(data['account']);
+
+      try {
+        await http.post(
+          Uri.parse(ApiConstants.logout),
+          headers: {
+            ...jsonHeaders,
+            'Authorization': 'Bearer ${data['accessToken']}',
+          },
+        ).timeout(const Duration(seconds: 15));
+      } catch (_) {}
+
+      return account;
+    } on AuthException {
+      rethrow;
+    } on TimeoutException {
+      throw const AuthException(
+        'Request timed out. Check before registering again.',
+      );
+    } on http.ClientException {
+      throw const AuthException(
+        'Check your backend and ngrok connection.',
+      );
+    } catch (_) {
+      throw const AuthException(
+        'Unable to register. Please try again.',
+      );
     }
   }
 
-  Future<void> logout() async {
-    try {
-      await repository.signOut();
-    } catch (_) {
-      Get.snackbar('Unable to sign out', 'Please try again.');
-      return;
+  Future<bool> refreshAccessToken() async {
+    if (_refreshRequest != null) {
+      return await _refreshRequest!;
     }
+
+    final request = _performRefresh();
+    _refreshRequest = request;
+
+    try {
+      return await request;
+    } finally {
+      if (identical(_refreshRequest, request)) {
+        _refreshRequest = null;
+      }
+    }
+  }
+
+  Future<bool> _performRefresh() async {
+    final token = refreshToken;
+    final version = sessionVersion;
+
+    if (token == null || token.isEmpty) return false;
+
+    try {
+      final response = await http.post(
+        Uri.parse(ApiConstants.refresh),
+        headers: jsonHeaders,
+        body: jsonEncode({
+          'refreshToken': token,
+        }),
+      ).timeout(const Duration(seconds: 15));
+
+      if (version != sessionVersion ||
+          response.statusCode != 200) {
+        return false;
+      }
+
+      final data = Map<String, dynamic>.from(
+        jsonDecode(response.body)['data'],
+      );
+
+      _saveTokens(data);
+
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<String> getValidAccessToken() async {
+    final version = sessionVersion;
+
+    if (currentAccount.value == null || accessToken == null) {
+      throw Exception('Please sign in again.');
+    }
+
+    if (_refreshRequest != null) {
+      final refreshed = await _refreshRequest!;
+
+      if (version != sessionVersion) {
+        throw Exception('Your session has changed.');
+      }
+
+      if (!refreshed) {
+        _endSession();
+        throw Exception('Please sign in again.');
+      }
+    }
+
+    final expiry = _expiresAt;
+
+    if (expiry == null ||
+        DateTime.now()
+            .add(const Duration(seconds: 30))
+            .isAfter(expiry)) {
+      final refreshed = await refreshAccessToken();
+
+      if (version != sessionVersion) {
+        throw Exception('Your session has changed.');
+      }
+
+      if (!refreshed) {
+        _endSession();
+        throw Exception('Session expired. Please sign in again.');
+      }
+    }
+
+    return accessToken!;
+  }
+
+  Future<http.Response> authorizedRequest(
+    Future<http.Response> Function(String token) request,
+  ) async {
+    final version = sessionVersion;
+    final token = await getValidAccessToken();
+
+    if (version != sessionVersion) {
+      throw Exception('Your session has changed.');
+    }
+
+    var response = await request(token);
+
+    if (version != sessionVersion) {
+      throw Exception('Your session has changed.');
+    }
+
+    if (response.statusCode != 401) {
+      return response;
+    }
+
+    final refreshed =
+        accessToken != token || await refreshAccessToken();
+
+    if (version != sessionVersion) {
+      throw Exception('Your session has changed.');
+    }
+
+    if (!refreshed) {
+      _endSession();
+      throw Exception('Session expired. Please sign in again.');
+    }
+
+    response = await request(accessToken!);
+
+    if (version != sessionVersion) {
+      throw Exception('Your session has changed.');
+    }
+
+    if (response.statusCode == 401) {
+      _endSession();
+      throw Exception('Session expired. Please sign in again.');
+    }
+
+    return response;
+  }
+
+  Future<void> fetchProfile() async {
+    final version = sessionVersion;
+
+    final response = await authorizedRequest(
+      (token) => http.get(
+        Uri.parse(ApiConstants.profile),
+        headers: {
+          ...jsonHeaders,
+          'Authorization': 'Bearer $token',
+        },
+      ).timeout(const Duration(seconds: 15)),
+    );
+
+    if (version != sessionVersion) return;
+
+    if (response.statusCode != 200) {
+      throw Exception('Unable to load profile.');
+    }
+
+    final account = Account.fromJson(
+      jsonDecode(response.body)['data'],
+    );
+
+    currentAccount.value = account;
+    isAdmin.value = account.role == AccountRole.vendor;
+  }
+
+  Future<void> logout() async {
+    if (isLoggingOut.value) return;
+
+    isLoggingOut.value = true;
+
+    final version = sessionVersion;
+    bool serverLogout = false;
+
+    try {
+      if (currentAccount.value != null) {
+        final response = await authorizedRequest(
+          (token) => http.post(
+            Uri.parse(ApiConstants.logout),
+            headers: {
+              ...jsonHeaders,
+              'Authorization': 'Bearer $token',
+            },
+          ).timeout(const Duration(seconds: 15)),
+        );
+
+        serverLogout =
+            response.statusCode >= 200 &&
+            response.statusCode < 300;
+      }
+    } catch (_) {
+    } finally {
+      if (version == sessionVersion) {
+        _endSession();
+
+        if (!serverLogout) {
+          Get.snackbar(
+            'Signed out',
+            'Local session cleared. Server logout could not be confirmed.',
+          );
+        }
+      }
+
+      isLoggingOut.value = false;
+    }
+  }
+
+  void _endSession() {
+    sessionVersion++;
+
+    accessToken = null;
+    refreshToken = null;
+    _expiresAt = null;
+    _refreshRequest = null;
+
     _clearAccountState();
+
     currentAccount.value = null;
     isAdmin.value = false;
-    Get.offAll(() => LoginScreen());
+
+    Get.offAll(() => const LoginScreen());
+  }
+
+  void _clearAccountState() {
+    if (Get.isRegistered<HomeController>()) {
+      final home = Get.find<HomeController>();
+
+      home.favoritePhotos.clear();
+      home.search.value = '';
+      home.category.value = 'All';
+    }
+
+    if (Get.isRegistered<BookingsListController>()) {
+      final bookings = Get.find<BookingsListController>();
+
+      bookings.bookings.clear();
+      bookings.selectedFilter.value = 'All';
+    }
+
+    if (Get.isRegistered<AdminController>()) {
+      final admin = Get.find<AdminController>();
+
+      admin.tab.value = 0;
+      admin.requestFilter.value = 'Pending';
+      admin.rentalFilter.value = 'All';
+      admin.search.value = '';
+    }
   }
 }

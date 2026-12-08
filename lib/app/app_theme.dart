@@ -1,10 +1,11 @@
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../constants/app_colors.dart';
 export '../constants/app_colors.dart';
 
 class AppTheme {
-  // Light Theme
   static ThemeData lightTheme = ThemeData(
     useMaterial3: true,
     brightness: Brightness.light,
@@ -21,10 +22,16 @@ class AppTheme {
     ),
 
     appBarTheme: const AppBarTheme(
-      backgroundColor: AppColors.lightBackground,
-      foregroundColor: AppColors.navy,
+      backgroundColor: AppColors.navy,
+      foregroundColor: AppColors.lightSurface,
       elevation: 0,
       centerTitle: true,
+      surfaceTintColor: Colors.transparent,
+      systemOverlayStyle: SystemUiOverlayStyle(
+        statusBarColor: AppColors.navy,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
     ),
 
     cardTheme: const CardThemeData(
@@ -39,15 +46,22 @@ class AppTheme {
       hintStyle: const TextStyle(color: AppColors.lightMuted),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.lightSurface2),
+        borderSide: const BorderSide(
+          color: AppColors.lightSurface2,
+        ),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.lightSurface2),
+        borderSide: const BorderSide(
+          color: AppColors.lightSurface2,
+        ),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.orange, width: 1.5),
+        borderSide: const BorderSide(
+          color: AppColors.orange,
+          width: 1.5,
+        ),
       ),
     ),
 
@@ -56,12 +70,13 @@ class AppTheme {
         backgroundColor: AppColors.orange,
         foregroundColor: AppColors.lightSurface,
         minimumSize: const Size(double.infinity, 50),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
       ),
     ),
   );
 
-  // Dark Theme
   static ThemeData darkTheme = ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
@@ -78,10 +93,16 @@ class AppTheme {
     ),
 
     appBarTheme: const AppBarTheme(
-      backgroundColor: AppColors.darkBackground,
-      foregroundColor: AppColors.darkText,
+      backgroundColor: AppColors.navy,
+      foregroundColor: AppColors.lightSurface,
       elevation: 0,
       centerTitle: true,
+      surfaceTintColor: Colors.transparent,
+      systemOverlayStyle: SystemUiOverlayStyle(
+        statusBarColor: AppColors.navy,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
     ),
 
     cardTheme: const CardThemeData(
@@ -96,15 +117,22 @@ class AppTheme {
       hintStyle: const TextStyle(color: AppColors.darkMuted),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.darkSurface2),
+        borderSide: const BorderSide(
+          color: AppColors.darkSurface2,
+        ),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.darkSurface2),
+        borderSide: const BorderSide(
+          color: AppColors.darkSurface2,
+        ),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppColors.orange, width: 1.5),
+        borderSide: const BorderSide(
+          color: AppColors.orange,
+          width: 1.5,
+        ),
       ),
     ),
 
@@ -113,7 +141,9 @@ class AppTheme {
         backgroundColor: AppColors.orange,
         foregroundColor: AppColors.lightSurface,
         minimumSize: const Size(double.infinity, 50),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
       ),
     ),
   );

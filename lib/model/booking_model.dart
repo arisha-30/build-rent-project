@@ -11,12 +11,15 @@ class Booking {
     this.customerEmail = 'user@gmail.com',
     this.customerId = 'demo-customer',
   });
+
   final String id, status, customerEmail, customerId;
+
   String get vendorId => equipment.vendorId;
-  // Preserve the agreed equipment details and price when the catalogue changes.
+
   final Equipment equipment;
   final DateTime startDate, endDate;
   final int totalAmount;
+
   Booking withStatus(String value) => Booking(
     id: id,
     equipment: equipment,
@@ -27,6 +30,7 @@ class Booking {
     customerEmail: customerEmail,
     customerId: customerId,
   );
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'equipment': equipment.toJson(),
@@ -37,14 +41,24 @@ class Booking {
     'customer': customerEmail,
     'customerId': customerId,
   };
-  factory Booking.fromJson(Map<String, dynamic> j) => Booking(
-    id: j['id'],
-    equipment: Equipment.fromJson(j['equipment']),
-    startDate: DateTime.parse(j['start']),
-    endDate: DateTime.parse(j['end']),
-    status: j['status'],
-    totalAmount: j['total'],
-    customerEmail: j['customer'],
-    customerId: j['customerId'] ?? 'demo-customer',
-  );
+
+  factory Booking.fromJson(Map<String, dynamic> j) {
+    return Booking(
+      id: j['id'] as String,
+
+      equipment: Equipment.fromJson(Map<String, dynamic>.from(j['equipment'])),
+
+      startDate: DateTime.parse(j['startDate'] ?? j['start']),
+
+      endDate: DateTime.parse(j['endDate'] ?? j['end']),
+
+      status: j['status'] as String,
+
+      totalAmount: (j['totalAmount'] ?? j['total']) as int,
+
+      customerEmail: (j['customerEmail'] ?? j['customer']) as String,
+
+      customerId: j['customerId'] as String,
+    );
+  }
 }

@@ -1,3 +1,5 @@
+import '../widgets/theme_toggle.dart';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -16,6 +18,7 @@ class SignupScreen extends StatefulWidget {
 
 class _SignupScreenState extends State<SignupScreen> {
   late final SignupController controller;
+  final _focus = List.generate(5, (_) => FocusNode());
 
   @override
   void initState() {
@@ -26,12 +29,16 @@ class _SignupScreenState extends State<SignupScreen> {
 
   @override
   void dispose() {
+    for (final node in _focus) {
+      node.dispose();
+    }
     controller.onDelete();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(actions: const [ThemeToggle()]),
     body: SafeArea(
       child: SingleChildScrollView(
         child: Column(
@@ -126,12 +133,14 @@ class _SignupScreenState extends State<SignupScreen> {
                     'First Name',
                     controller.firstNameController,
                     Icons.person_outline,
+                    index: 0,
                   ),
                   const SizedBox(height: 15),
                   _field(
                     'Last Name',
                     controller.lastNameController,
                     Icons.person_outline,
+                    index: 1,
                   ),
                   const SizedBox(height: 15),
                   _field(
@@ -139,11 +148,15 @@ class _SignupScreenState extends State<SignupScreen> {
                     controller.emailController,
                     Icons.mail_outline,
                     email: true,
+                    index: 2,
                   ),
                   const SizedBox(height: 15),
                   Obx(
                     () => TextField(
                       controller: controller.passwordController,
+                      focusNode: _focus[3],
+                      textInputAction: TextInputAction.next,
+                      onEditingComplete: () => _focus[4].requestFocus(),
                       obscureText: controller.isPasswordHidden.value,
                       autocorrect: false,
                       enableSuggestions: false,
@@ -166,6 +179,9 @@ class _SignupScreenState extends State<SignupScreen> {
                   Obx(
                     () => TextField(
                       controller: controller.confirmPasswordController,
+                      focusNode: _focus[4],
+                      textInputAction: TextInputAction.next,
+                      onEditingComplete: () => _focus[0].requestFocus(),
                       obscureText: controller.isConfirmPasswordHidden.value,
                       autocorrect: false,
                       enableSuggestions: false,
@@ -221,8 +237,12 @@ class _SignupScreenState extends State<SignupScreen> {
     TextEditingController c,
     IconData icon, {
     bool email = false,
+    required int index,
   }) => TextField(
     controller: c,
+    focusNode: _focus[index],
+    textInputAction: TextInputAction.next,
+    onEditingComplete: () => _focus[index + 1].requestFocus(),
     keyboardType: email ? TextInputType.emailAddress : TextInputType.name,
     textCapitalization: email
         ? TextCapitalization.none

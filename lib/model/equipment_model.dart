@@ -1,11 +1,15 @@
+
 import '../constants/images.dart';
 
 class Equipment {
-  final String name, photo, rating, category, description, location, condition;
+  final String name, photo, rating, category,
+      description, location, condition;
+
   final String? equipmentId;
   final String vendorId;
   final int pricePerDay;
   final bool available;
+
   const Equipment(
     this.name,
     this.photo,
@@ -14,16 +18,27 @@ class Equipment {
     this.equipmentId,
     this.vendorId = 'demo-vendor',
     this.category = 'Excavators',
-    this.description = 'Reliable equipment for your construction project.',
+    this.description =
+        'Reliable equipment for your construction project.',
     this.location = 'Karachi',
     this.condition = 'Good',
     this.available = true,
   });
+
   String get id => equipmentId ?? photo;
-  String get image => Images.equipment[photo] ?? Images.excavatorImage;
+
+  bool get isNetworkImage =>
+      photo.startsWith('https://') ||
+      photo.startsWith('http://');
+
+  String get image =>
+      Images.equipment[photo] ?? Images.excavatorImage;
+
   String get price => money(pricePerDay);
-  static String money(int value) =>
-      'Rs. ${value.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (m) => '${m[1]},')}';
+
+  static String money(int value) {
+  return 'Rs. $value';
+}
   Equipment copyWith({bool? available}) => Equipment(
     name,
     photo,
@@ -37,6 +52,7 @@ class Equipment {
     condition: condition,
     available: available ?? this.available,
   );
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'vendorId': vendorId,
@@ -50,17 +66,20 @@ class Equipment {
     'condition': condition,
     'available': available,
   };
-  factory Equipment.fromJson(Map<String, dynamic> j) => Equipment(
-    j['name'],
-    j['photo'],
-    j['price'],
-    j['rating'],
-    equipmentId: j['id'],
-    vendorId: j['vendorId'] ?? 'demo-vendor',
-    category: j['category'],
-    description: j['description'],
-    location: j['location'],
-    condition: j['condition'],
-    available: j['available'],
-  );
+
+  factory Equipment.fromJson(Map<String, dynamic> j) {
+    return Equipment(
+      j['name'] as String,
+      (j['imageUrl'] ?? j['photo']) as String,
+      (j['pricePerDay'] ?? j['price']) as int,
+      j['rating']?.toString() ?? '',
+      equipmentId: j['id'] as String,
+      vendorId: j['vendorId'] as String,
+      category: j['category'] as String,
+      description: j['description'] as String,
+      location: j['location'] as String,
+      condition: j['condition'] as String,
+      available: j['available'] as bool,
+    );
+  }
 }

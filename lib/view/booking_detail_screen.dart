@@ -1,12 +1,16 @@
-import 'package:build_rent_proj/controllers/booking_controller.dart';
-import 'package:build_rent_proj/model/equipment_model.dart';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../controllers/booking_controller.dart';
+import '../model/equipment_model.dart';
 import '../app/app_theme.dart';
 
 class BookingScreen extends StatefulWidget {
-  const BookingScreen({super.key, required this.selectedItem});
+  const BookingScreen({
+    super.key,
+    required this.selectedItem,
+  });
 
   final Equipment selectedItem;
 
@@ -22,19 +26,26 @@ class _BookingScreenState extends State<BookingScreen> {
   @override
   void initState() {
     super.initState();
-    controller = BookingController(pricePerDay: selectedItem.pricePerDay);
+
+    controller = BookingController(
+      pricePerDay: selectedItem.pricePerDay,
+    );
+
+    controller.onStart();
   }
 
   @override
   void dispose() {
-    controller.onClose();
+    controller.onDelete();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Booking')),
+      appBar: AppBar(
+        title: const Text('Booking'),
+      ),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: SingleChildScrollView(
@@ -45,12 +56,27 @@ class _BookingScreenState extends State<BookingScreen> {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(10),
-                    child: Image.asset(
-                      selectedItem.image,
-                      width: 115,
-                      height: 90,
-                      fit: BoxFit.cover,
-                    ),
+                    child: selectedItem.isNetworkImage
+                        ? Image.network(
+                            selectedItem.photo,
+                            width: 115,
+                            height: 90,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) {
+                              return Image.asset(
+                                selectedItem.image,
+                                width: 115,
+                                height: 90,
+                                fit: BoxFit.cover,
+                              );
+                            },
+                          )
+                        : Image.asset(
+                            selectedItem.image,
+                            width: 115,
+                            height: 90,
+                            fit: BoxFit.cover,
+                          ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -78,73 +104,90 @@ class _BookingScreenState extends State<BookingScreen> {
                   ),
                 ],
               ),
-
               const SizedBox(height: 25),
-
               const Text(
                 'Select Dates',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
+              Obx(() {
+                final isDisabled =
+                    controller.isLoading.value ||
+                    controller.isSubmitted.value;
 
-              Obx(
-                () => Column(
+                return Column(
                   children: [
                     ListTile(
                       leading: const Icon(Icons.calendar_month),
                       title: const Text('Start Date'),
                       subtitle: Text(
-                        controller.formatDate(controller.startDate.value),
+                        controller.formatDate(
+                          controller.startDate.value,
+                        ),
                       ),
-                      onTap: () async {
-                        final now = DateTime.now();
-                        final today = DateTime(now.year, now.month, now.day);
+                      onTap: isDisabled
+                          ? null
+                          : () async {
+                              final now = DateTime.now();
 
-                        final date = await showDatePicker(
-                          context: context,
-                          initialDate: controller.startDate.value,
-                          firstDate: today,
-                          lastDate: DateTime(DateTime.now().year + 5),
-                        );
+                              final today = DateTime(
+                                now.year,
+                                now.month,
+                                now.day,
+                              );
 
-                        if (date != null) {
-                          controller.updateStartDate(date);
-                        }
-                      },
+                              final date = await showDatePicker(
+                                context: context,
+                                initialDate: controller.startDate.value,
+                                firstDate: today,
+                                lastDate: DateTime(now.year + 5),
+                              );
+
+                              if (date != null && mounted) {
+                                controller.updateStartDate(date);
+                              }
+                            },
                     ),
-
                     ListTile(
                       leading: const Icon(Icons.calendar_month),
                       title: const Text('End Date'),
                       subtitle: Text(
-                        controller.formatDate(controller.endDate.value),
+                        controller.formatDate(
+                          controller.endDate.value,
+                        ),
                       ),
-                      onTap: () async {
-                        final date = await showDatePicker(
-                          context: context,
-                          initialDate: controller.endDate.value,
-                          firstDate: controller.startDate.value,
-                          lastDate: DateTime(DateTime.now().year + 5),
-                        );
+                      onTap: isDisabled
+                          ? null
+                          : () async {
+                              final date = await showDatePicker(
+                                context: context,
+                                initialDate: controller.endDate.value,
+                                firstDate: controller.startDate.value,
+                                lastDate: DateTime(
+                                  DateTime.now().year + 5,
+                                ),
+                              );
 
-                        if (date != null) {
-                          controller.updateEndDate(date);
-                        }
-                      },
+                              if (date != null && mounted) {
+                                controller.updateEndDate(date);
+                              }
+                            },
                     ),
-
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text('Rental Duration'),
                         Text(
                           '${controller.duration} Days',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ],
                     ),
-
                     const SizedBox(height: 22),
-
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(18),
@@ -156,10 +199,10 @@ class _BookingScreenState extends State<BookingScreen> {
                       ),
                       child: Column(
                         children: [
-                          const Text('Total Amount'),
+                          const Text('Estimated Total Amount'),
                           const SizedBox(height: 6),
                           Text(
-                            'Rs. ${controller.totalAmount}',
+                            Equipment.money(controller.totalAmount),
                             style: const TextStyle(
                               color: AppColors.orange,
                               fontSize: 22,
@@ -170,25 +213,51 @@ class _BookingScreenState extends State<BookingScreen> {
                       ),
                     ),
                   ],
+                );
+              }),
+              const SizedBox(height: 25),
+              Obx(
+                () => ElevatedButton(
+                  onPressed: controller.isLoading.value ||
+                          controller.isSubmitted.value
+                      ? null
+                      : () => controller.confirmBooking(selectedItem),
+                  child: controller.isLoading.value
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : Text(
+                          controller.isSubmitted.value
+                              ? 'Booking Submitted'
+                              : 'Confirm Booking',
+                        ),
                 ),
               ),
-
-              const SizedBox(height: 25),
-
-              ElevatedButton(
-                onPressed: () => controller.confirmBooking(selectedItem),
-                child: const Text('Confirm Booking'),
-              ),
-
               const SizedBox(height: 12),
-
-              const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.verified_user, size: 16, color: AppColors.navy),
-                  SizedBox(width: 6),
-                  Text('Your booking is secure'),
-                ],
+              Obx(
+                () => controller.isSubmitted.value
+                    ? const Center(
+                        child: Text(
+                          'Check My Bookings for your booking status.',
+                          textAlign: TextAlign.center,
+                        ),
+                      )
+                    : const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.verified_user,
+                            size: 16,
+                            color: AppColors.navy,
+                          ),
+                          SizedBox(width: 6),
+                          Text('Your booking is secure'),
+                        ],
+                      ),
               ),
             ],
           ),

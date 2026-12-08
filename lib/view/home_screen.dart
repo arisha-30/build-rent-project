@@ -1,13 +1,13 @@
-import 'package:build_rent_proj/constants/images.dart';
-import 'package:build_rent_proj/controllers/home_controller.dart';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import 'all_equipment_screen.dart';
-import '../widgets/equipment_card.dart';
-
+import '../constants/images.dart';
 import '../constants/app_colors.dart';
+import '../controllers/home_controller.dart';
+import '../widgets/theme_toggle.dart';
+import '../widgets/equipment_card.dart';
+import 'all_equipment_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -29,15 +29,40 @@ class HomeScreen extends StatelessWidget {
         (name: 'Safety Gear', image: Images.category_5),
       ],
     ];
+
     return Scaffold(
       body: SafeArea(
         child: Obx(() {
+          if (controller.isLoading.value) {
+            return const Center(
+              child: CircularProgressIndicator(),
+            );
+          }
+
+          if (controller.errorMessage.value.isNotEmpty) {
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Text('Unable to load equipment'),
+                  const SizedBox(height: 10),
+                  ElevatedButton(
+                    onPressed: controller.fetchEquipment,
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            );
+          }
+
           final items = controller.equipment;
+
           return ListView.builder(
             itemCount: items.length + 1,
             itemBuilder: (context, index) {
               if (index > 0) {
                 final item = items[index - 1];
+
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   child: EquipmentCard(
@@ -47,6 +72,7 @@ class HomeScreen extends StatelessWidget {
                   ),
                 );
               }
+
               return Column(
                 children: [
                   Container(
@@ -66,47 +92,49 @@ class HomeScreen extends StatelessWidget {
                               color: AppColors.lightSurface,
                             ),
                             Obx(
-                              () => DropdownButtonHideUnderline(
-                                child: DropdownButton<String>(
-                                  value: controller.selectedCity.value,
-                                  dropdownColor: AppColors.navy,
-                                  icon: const Icon(
-                                    Icons.keyboard_arrow_down,
-                                    color: AppColors.lightSurface,
-                                  ),
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    height: 1.18,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.lightSurface,
-                                  ),
-                                  items: const [
-                                    DropdownMenuItem(
-                                      value: 'Karachi',
-                                      child: Text('Karachi'),
-                                    ),
-                                    DropdownMenuItem(
-                                      value: 'Lahore',
-                                      child: Text('Lahore'),
-                                    ),
-                                    DropdownMenuItem(
-                                      value: 'Islamabad',
-                                      child: Text('Islamabad'),
-                                    ),
-                                    DropdownMenuItem(
-                                      value: 'Peshawar',
-                                      child: Text('Peshawar'),
-                                    ),
-                                  ],
-                                  onChanged: (city) {
-                                    if (city != null) {
-                                      controller.selectedCity.value = city;
-                                    }
-                                  },
+                              () => DropdownButton<String>(
+                                value: controller.selectedCity.value,
+                                dropdownColor: AppColors.navy,
+                                underline: const SizedBox.shrink(),
+                                icon: const Icon(
+                                  Icons.keyboard_arrow_down,
+                                  color: AppColors.lightSurface,
                                 ),
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  height: 1.18,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.lightSurface,
+                                ),
+                                items: const [
+                                  DropdownMenuItem(
+                                    value: 'Karachi',
+                                    child: Text('Karachi'),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'Lahore',
+                                    child: Text('Lahore'),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'Islamabad',
+                                    child: Text('Islamabad'),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'Peshawar',
+                                    child: Text('Peshawar'),
+                                  ),
+                                ],
+                                onChanged: (city) {
+                                  if (city != null) {
+                                    controller.selectedCity.value = city;
+                                  }
+                                },
                               ),
                             ),
                             const Spacer(),
+                            const ThemeToggle(
+                              color: AppColors.lightSurface,
+                            ),
                           ],
                         ),
                         const SizedBox(height: 12),
@@ -132,14 +160,13 @@ class HomeScreen extends StatelessWidget {
                                     Get.to(() => AllEquipmentScreen());
                                   },
                                   textInputAction: TextInputAction.search,
-                                  style: TextStyle(
+                                  style: const TextStyle(
                                     fontSize: 14,
                                     height: 1.18,
                                     fontWeight: FontWeight.w500,
                                   ),
-                                  decoration: InputDecoration(
+                                  decoration: const InputDecoration(
                                     hintText: 'Search for equipment',
-
                                     border: InputBorder.none,
                                   ),
                                 ),
@@ -201,7 +228,7 @@ class HomeScreen extends StatelessWidget {
                                         borderRadius: BorderRadius.circular(13),
                                       ),
                                     ),
-                                    child: Text(
+                                    child: const Text(
                                       'Book Now →',
                                       style: TextStyle(
                                         fontSize: 16,
@@ -224,7 +251,7 @@ class HomeScreen extends StatelessWidget {
                       children: [
                         Row(
                           children: [
-                            Expanded(
+                            const Expanded(
                               child: Text(
                                 'Categories',
                                 style: TextStyle(
@@ -238,7 +265,6 @@ class HomeScreen extends StatelessWidget {
                             TextButton(
                               onPressed: () =>
                                   Get.to(() => AllEquipmentScreen()),
-
                               child: Text(
                                 'See All →',
                                 style: TextStyle(
@@ -300,27 +326,26 @@ class HomeScreen extends StatelessWidget {
                             ],
                           ),
                         const SizedBox(height: 15),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'Popular Equipments',
-                                style: TextStyle(
-                                  fontSize: 21,
-                                  height: 1.18,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
+                        const Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Popular Equipments',
+                            style: TextStyle(
+                              fontSize: 21,
+                              height: 1.18,
+                              fontWeight: FontWeight.w700,
                             ),
-                            const SizedBox(width: 8),
-                          ],
+                          ),
                         ),
                         const SizedBox(height: 12),
+                        if (items.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.all(20),
+                            child: Text('No equipment found'),
+                          ),
                       ],
                     ),
                   ),
-
-                  // Map
                 ],
               );
             },

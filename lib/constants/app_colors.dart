@@ -30,6 +30,6 @@ class AppColors {
   static const Color gradientStart = Color(0xFFFF9A3C);
   static const Color gradientEnd = Color(0xFFF06A00);
 
-  //AVilable
+  //Available
   static const Color available = Color(0xFF176627);
 }
