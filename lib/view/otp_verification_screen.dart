@@ -119,6 +119,8 @@ class OtpVerificationScreen extends StatelessWidget {
                   hintText: '000000',
                   counterText: '',
                 ),
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => controller.verifyOtp(),
               ),
               const SizedBox(height: 24),
               ElevatedButton(

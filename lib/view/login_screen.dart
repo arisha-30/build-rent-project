@@ -16,7 +16,8 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  late final LoginController controller;
+
+final controller = LoginController();
 
   final _emailFocus = FocusNode();
   final _passwordFocus = FocusNode();
@@ -24,7 +25,6 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
-    controller = LoginController();
     controller.onStart();
   }
 
@@ -104,7 +104,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         textInputAction: TextInputAction.next,
                         onEditingComplete: () =>
                             _passwordFocus.requestFocus(),
-                        enableInteractiveSelection: false,
                         decoration: const InputDecoration(
                           hintText: 'Email Address',
                           prefixIcon: Icon(Icons.mail_outline),
@@ -115,9 +114,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         () => TextField(
                           controller: controller.passwordController,
                           focusNode: _passwordFocus,
-                          textInputAction: TextInputAction.next,
-                          onEditingComplete: () =>
-                              _emailFocus.requestFocus(),
+                          textInputAction: TextInputAction.done,
+onEditingComplete: () => controller.login(),
                           obscureText: controller.isPasswordHidden.value,
                           decoration: InputDecoration(
                             hintText: 'Password',

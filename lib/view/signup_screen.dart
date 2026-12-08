@@ -1,8 +1,6 @@
 import '../widgets/theme_toggle.dart';
-
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-
 import '../constants/app_colors.dart';
 import '../constants/images.dart';
 import '../controllers/signup_controller.dart';
@@ -17,25 +15,24 @@ class SignupScreen extends StatefulWidget {
 }
 
 class _SignupScreenState extends State<SignupScreen> {
-  late final SignupController controller;
+  final controller = SignupController();
+
   final _focus = List.generate(5, (_) => FocusNode());
 
   @override
   void initState() {
     super.initState();
-    controller = SignupController();
     controller.onStart();
   }
 
-  @override
-  void dispose() {
-    for (final node in _focus) {
-      node.dispose();
-    }
-    controller.onDelete();
-    super.dispose();
+ @override
+void dispose() {
+  for (final node in _focus) {
+    node.dispose();
   }
-
+  controller.onDelete();
+  super.dispose();
+}
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(actions: const [ThemeToggle()]),
@@ -68,7 +65,9 @@ class _SignupScreenState extends State<SignupScreen> {
                   const Text(
                     'Rent equipment or grow your rental business',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: AppColors.lightSurface),
+                    style: TextStyle(
+                      color: AppColors.lightSurface,
+                    ),
                   ),
                 ],
               ),
@@ -81,39 +80,59 @@ class _SignupScreenState extends State<SignupScreen> {
                     alignment: Alignment.centerLeft,
                     child: Text(
                       'I want to join as',
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
                   Obx(
                     () => Row(
                       children: [
-                        for (final role in AccountRole.values)
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                            ),
+                            child: ChoiceChip(
+                              label: const Text('Customer'),
+                              avatar: const Icon(
+                                Icons.person_outline,
+                                size: 18,
                               ),
-                              child: ChoiceChip(
-                                label: Text(
-                                  role == AccountRole.customer
-                                      ? 'Customer'
-                                      : 'Vendor',
-                                ),
-                                avatar: Icon(
-                                  role == AccountRole.customer
-                                      ? Icons.person_outline
-                                      : Icons.storefront_outlined,
-                                  size: 18,
-                                ),
-                                selected: controller.role.value == role,
-                                selectedColor: AppColors.orange.withAlpha(60),
-                                onSelected: controller.isLoading.value
-                                    ? null
-                                    : (_) => controller.role.value = role,
-                              ),
+                              selected: controller.role.value ==
+                                  AccountRole.customer,
+                              selectedColor:
+                                  AppColors.orange.withAlpha(60),
+                              onSelected: controller.isLoading.value
+                                  ? null
+                                  : (_) => controller.role.value =
+                                      AccountRole.customer,
                             ),
                           ),
+                        ),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                            ),
+                            child: ChoiceChip(
+                              label: const Text('Vendor'),
+                              avatar: const Icon(
+                                Icons.storefront_outlined,
+                                size: 18,
+                              ),
+                              selected: controller.role.value ==
+                                  AccountRole.vendor,
+                              selectedColor:
+                                  AppColors.orange.withAlpha(60),
+                              onSelected: controller.isLoading.value
+                                  ? null
+                                  : (_) => controller.role.value =
+                                      AccountRole.vendor,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -124,7 +143,9 @@ class _SignupScreenState extends State<SignupScreen> {
                           ? 'Find equipment and manage your bookings.'
                           : 'List equipment and manage rental requests.',
                       style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -156,8 +177,10 @@ class _SignupScreenState extends State<SignupScreen> {
                       controller: controller.passwordController,
                       focusNode: _focus[3],
                       textInputAction: TextInputAction.next,
-                      onEditingComplete: () => _focus[4].requestFocus(),
-                      obscureText: controller.isPasswordHidden.value,
+                      onEditingComplete: () =>
+                          _focus[4].requestFocus(),
+                      obscureText:
+                          controller.isPasswordHidden.value,
                       autocorrect: false,
                       enableSuggestions: false,
                       decoration: InputDecoration(
@@ -178,18 +201,22 @@ class _SignupScreenState extends State<SignupScreen> {
                   const SizedBox(height: 15),
                   Obx(
                     () => TextField(
-                      controller: controller.confirmPasswordController,
+                      controller:
+                          controller.confirmPasswordController,
                       focusNode: _focus[4],
                       textInputAction: TextInputAction.next,
-                      onEditingComplete: () => _focus[0].requestFocus(),
-                      obscureText: controller.isConfirmPasswordHidden.value,
+                      onEditingComplete: () =>
+                          _focus[0].requestFocus(),
+                      obscureText:
+                          controller.isConfirmPasswordHidden.value,
                       autocorrect: false,
                       enableSuggestions: false,
                       decoration: InputDecoration(
                         hintText: 'Confirm Password',
                         prefixIcon: const Icon(Icons.lock_outline),
                         suffixIcon: IconButton(
-                          onPressed: controller.toggleConfirmPassword,
+                          onPressed:
+                              controller.toggleConfirmPassword,
                           icon: Icon(
                             controller.isConfirmPasswordHidden.value
                                 ? Icons.visibility_off_outlined
@@ -219,7 +246,8 @@ class _SignupScreenState extends State<SignupScreen> {
                     children: [
                       const Text('Already have an account?'),
                       TextButton(
-                        onPressed: () => Get.offAll(() => LoginScreen()),
+                        onPressed: () =>
+                            Get.offAll(() => LoginScreen()),
                         child: const Text('Login'),
                       ),
                     ],
@@ -232,6 +260,7 @@ class _SignupScreenState extends State<SignupScreen> {
       ),
     ),
   );
+
   Widget _field(
     String label,
     TextEditingController c,
@@ -242,11 +271,17 @@ class _SignupScreenState extends State<SignupScreen> {
     controller: c,
     focusNode: _focus[index],
     textInputAction: TextInputAction.next,
-    onEditingComplete: () => _focus[index + 1].requestFocus(),
-    keyboardType: email ? TextInputType.emailAddress : TextInputType.name,
+    onEditingComplete: () =>
+        _focus[index + 1].requestFocus(),
+    keyboardType: email
+        ? TextInputType.emailAddress
+        : TextInputType.name,
     textCapitalization: email
         ? TextCapitalization.none
         : TextCapitalization.words,
-    decoration: InputDecoration(hintText: label, prefixIcon: Icon(icon)),
+    decoration: InputDecoration(
+      hintText: label,
+      prefixIcon: Icon(icon),
+    ),
   );
 }

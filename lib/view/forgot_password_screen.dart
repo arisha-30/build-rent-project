@@ -19,14 +19,14 @@ class ForgotPasswordScreen extends StatefulWidget {
 class _ForgotPasswordScreenState
     extends State<ForgotPasswordScreen> {
 
-  late final ForgotPasswordController controller;
+  
+final controller = ForgotPasswordController();
 
   @override
   void initState() {
     super.initState();
 
-    controller = ForgotPasswordController();
-
+   
     controller.onStart();
   }
 
@@ -61,7 +61,6 @@ class _ForgotPasswordScreenState
               children: [
                 const SizedBox(height: 35),
 
-                // Lock icon
                 Center(
                   child: Container(
                     height: 110,
@@ -82,7 +81,7 @@ class _ForgotPasswordScreenState
 
                 const SizedBox(height: 25),
 
-                // Heading
+              
                 Text(
                   'Forgot Password?',
 
@@ -97,7 +96,6 @@ class _ForgotPasswordScreenState
 
                 const SizedBox(height: 12),
 
-                // Description
                 Text(
                   'Enter your email address to continue '
                   'with OTP verification.',
@@ -112,14 +110,19 @@ class _ForgotPasswordScreenState
 
                 const SizedBox(height: 30),
 
-                // Email TextField
                 TextField(
                   controller: controller.emailController,
+                  textInputAction: TextInputAction.done,
+onSubmitted: (_) =>   Get.to(
+                        () => OtpVerificationScreen(
+                          controller: controller,
+                        )),
 
                   keyboardType: TextInputType.emailAddress,
 
                   decoration: const InputDecoration(
                     hintText: 'Email Address',
+                    
 
                     prefixIcon: Icon(
                       Icons.mail_outline,
@@ -129,7 +132,7 @@ class _ForgotPasswordScreenState
 
                 const SizedBox(height: 24),
 
-                // Send OTP Button
+               
                 ElevatedButton(
                   onPressed: () {
                     if (controller.validateEmail()) {
@@ -146,7 +149,7 @@ class _ForgotPasswordScreenState
 
                 const SizedBox(height: 16),
 
-                // Demo information
+               
                 Text(
                   'This is a demo verification. '
                   'No email will be sent.',
@@ -161,7 +164,7 @@ class _ForgotPasswordScreenState
 
                 const SizedBox(height: 12),
 
-                // Back to login
+
                 TextButton(
                   onPressed: () {
                     Get.back();
