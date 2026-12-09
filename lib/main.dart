@@ -16,6 +16,7 @@ Future<void> main() async {
   );
 
   Get.put(AuthController(), permanent: true);
+  Get.put(ThemeController(), permanent: true);
 
   await ThemeController.instance.initialize();
 
@@ -28,6 +29,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GetMaterialApp(
+      debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: ThemeController.instance.mode,

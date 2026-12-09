@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 
 import 'package:get/get.dart';
@@ -34,28 +33,29 @@ class AvailabilityController extends GetxController {
   bool _disposed = false;
   int _request = 0;
 
-  bool get isDisabled =>
-      saving.value ||
-      isLoading.value ||
-      _disposed ||
-      errorMessage.value.isNotEmpty;
+  bool get isDisabled {
+    return saving.value ||
+        isLoading.value ||
+        _disposed ||
+        errorMessage.value.isNotEmpty;
+  }
 
   static DateTime day(DateTime date) {
     return DateTime(date.year, date.month, date.day);
   }
 
   static String dateKey(DateTime date) {
-    final year = date.year.toString();
+    final year = date.year;
     final month = date.month.toString().padLeft(2, '0');
     final day = date.day.toString().padLeft(2, '0');
 
     return '$year-$month-$day';
   }
 
-  void moveMonth(int delta) {
+  void moveMonth(int change) {
     month.value = DateTime(
       month.value.year,
-      month.value.month + delta,
+      month.value.month + change,
     );
 
     selected.value = month.value;
@@ -72,12 +72,13 @@ class AvailabilityController extends GetxController {
     Map<String, String> filters = const {},
   }) async {
     final version = admin.auth.sessionVersion;
+
     final items = <Map<String, dynamic>>[];
 
     int page = 1;
     int totalPages = 1;
 
-    do {
+    while (page <= totalPages) {
       if (!isCurrentSession(version)) {
         throw Exception('Your session has changed.');
       }
@@ -104,22 +105,23 @@ class AvailabilityController extends GetxController {
       }
 
       final json = jsonDecode(response.body);
+      final List data = json['data'];
 
-      items.addAll(
-        (json['data'] as List).map(
-          (item) => Map<String, dynamic>.from(item),
-        ),
-      );
+      for (final item in data) {
+        items.add(Map<String, dynamic>.from(item));
+      }
 
       totalPages = json['meta']['totalPages'] as int;
       page++;
-    } while (page <= totalPages);
+    }
 
     return items;
   }
 
   Future<void> loadAvailability() async {
-    if (_disposed || !admin.auth.isVendor) return;
+    if (_disposed || !admin.auth.isVendor) {
+      return;
+    }
 
     final version = admin.auth.sessionVersion;
     final request = ++_request;
@@ -128,7 +130,9 @@ class AvailabilityController extends GetxController {
     errorMessage.value = '';
 
     try {
-      final item = await admin.fetchEquipmentDetails(equipmentId);
+      final item = await admin.fetchEquipmentDetails(
+        equipmentId,
+      );
 
       final blockedDates = await fetchList(
         ApiConstants.availabilityBlocks(equipmentId),
@@ -139,14 +143,17 @@ class AvailabilityController extends GetxController {
         filters: {'view': 'rentals'},
       );
 
-      final approvedRentals = bookingData
-          .map(Booking.fromJson)
-          .where(
-            (booking) =>
-                booking.equipment.id == equipmentId &&
-                ['Confirmed', 'Active'].contains(booking.status),
-          )
-          .toList();
+      final approvedRentals = <Booking>[];
+
+      for (final data in bookingData) {
+        final booking = Booking.fromJson(data);
+
+        if (booking.equipment.id == equipmentId &&
+            (booking.status == 'Confirmed' ||
+                booking.status == 'Active')) {
+          approvedRentals.add(booking);
+        }
+      }
 
       if (!isCurrentSession(version) || request != _request) {
         return;
@@ -155,6 +162,7 @@ class AvailabilityController extends GetxController {
       equipment.value = item;
       blocks.assignAll(blockedDates);
       rentals.assignAll(approvedRentals);
+
     } catch (e) {
       if (isCurrentSession(version) && request == _request) {
         errorMessage.value = admin.cleanError(e);
@@ -166,6 +174,14 @@ class AvailabilityController extends GetxController {
     }
   }
 
+  bool isDateInRange(
+    DateTime date,
+    DateTime start,
+    DateTime end,
+  ) {
+    return !date.isBefore(start) && !date.isAfter(end);
+  }
+
   Map<String, dynamic>? findBlock(DateTime date) {
     final currentDate = day(date);
 
@@ -173,8 +189,7 @@ class AvailabilityController extends GetxController {
       final start = day(DateTime.parse(block['startDate']));
       final end = day(DateTime.parse(block['endDate']));
 
-      if (!currentDate.isBefore(start) &&
-          !currentDate.isAfter(end)) {
+      if (isDateInRange(currentDate, start, end)) {
         return block;
       }
     }
@@ -193,8 +208,7 @@ class AvailabilityController extends GetxController {
       final start = day(booking.startDate);
       final end = day(booking.endDate);
 
-      if (!currentDate.isBefore(start) &&
-          !currentDate.isAfter(end)) {
+      if (isDateInRange(currentDate, start, end)) {
         return 'Booked';
       }
     }
@@ -207,7 +221,9 @@ class AvailabilityController extends GetxController {
     DateTime end, {
     String reason = '',
   }) async {
-    if (isDisabled) return;
+    if (isDisabled) {
+      return;
+    }
 
     start = day(start);
     end = day(end);
@@ -252,11 +268,9 @@ class AvailabilityController extends GetxController {
       return;
     }
 
-    for (
-      DateTime date = start;
-      !date.isAfter(end);
-      date = DateTime(date.year, date.month, date.day + 1)
-    ) {
+    DateTime date = start;
+
+    while (!date.isAfter(end)) {
       if (status(date) != 'Available') {
         Get.snackbar(
           'Unable to block dates',
@@ -264,6 +278,12 @@ class AvailabilityController extends GetxController {
         );
         return;
       }
+
+      date = DateTime(
+        date.year,
+        date.month,
+        date.day + 1,
+      );
     }
 
     final version = admin.auth.sessionVersion;
@@ -273,7 +293,9 @@ class AvailabilityController extends GetxController {
     try {
       final response = await admin.auth.authorizedRequest(
         (token) => http.post(
-          Uri.parse(ApiConstants.availabilityBlocks(equipmentId)),
+          Uri.parse(
+            ApiConstants.availabilityBlocks(equipmentId),
+          ),
           headers: admin.headers(token),
           body: jsonEncode({
             'startDate': dateKey(start),
@@ -283,27 +305,30 @@ class AvailabilityController extends GetxController {
         ).timeout(const Duration(seconds: 15)),
       );
 
-      if (!isCurrentSession(version)) return;
+      if (!isCurrentSession(version)) {
+        return;
+      }
 
       if (response.statusCode != 201) {
         throw Exception(admin.getApiError(response));
       }
 
-      blocks.insert(
-        0,
-        Map<String, dynamic>.from(
-          jsonDecode(response.body)['data'],
-        ),
-      );
+      final json = jsonDecode(response.body);
+      final block = Map<String, dynamic>.from(json['data']);
+
+      blocks.insert(0, block);
 
       await loadAvailability();
 
-      if (!isCurrentSession(version)) return;
+      if (!isCurrentSession(version)) {
+        return;
+      }
 
       Get.snackbar(
         'Dates blocked',
         'Customers cannot book this equipment on these dates.',
       );
+
     } catch (e) {
       if (isCurrentSession(version)) {
         Get.snackbar(
@@ -321,7 +346,9 @@ class AvailabilityController extends GetxController {
   }
 
   Future<void> unblock(String blockId) async {
-    if (isDisabled) return;
+    if (isDisabled) {
+      return;
+    }
 
     final version = admin.auth.sessionVersion;
 
@@ -337,7 +364,9 @@ class AvailabilityController extends GetxController {
         ).timeout(const Duration(seconds: 15)),
       );
 
-      if (!isCurrentSession(version)) return;
+      if (!isCurrentSession(version)) {
+        return;
+      }
 
       if (response.statusCode != 200) {
         throw Exception(admin.getApiError(response));
@@ -347,12 +376,15 @@ class AvailabilityController extends GetxController {
 
       await loadAvailability();
 
-      if (!isCurrentSession(version)) return;
+      if (!isCurrentSession(version)) {
+        return;
+      }
 
       Get.snackbar(
         'Dates unblocked',
         'The selected availability block has been removed.',
       );
+
     } catch (e) {
       if (isCurrentSession(version)) {
         Get.snackbar(

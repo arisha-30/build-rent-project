@@ -36,25 +36,27 @@ class AllEquipmentScreen extends StatelessWidget {
           SizedBox(
             height: 52,
             child: Obx(
-              () => ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                children: [
-                  for (final category in [
-                    'All',
-                    ...EquipmentFormController.categories,
-                  ])
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(category),
-                        selected: controller.category.value == category,
-                        onSelected: (_) =>
-                            controller.category.value = category,
-                      ),
-                    ),
-                ],
-              ),
+              () => SingleChildScrollView(
+  scrollDirection: Axis.horizontal,
+  padding: const EdgeInsets.symmetric(horizontal: 12),
+  child: Row(
+    children: [
+      for (final category in [
+        'All',
+        ...EquipmentFormController.categories,
+      ])
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: ChoiceChip(
+            label: Text(category),
+            selected: controller.category.value == category,
+            onSelected: (_) =>
+                controller.category.value = category,
+          ),
+        ),
+    ],
+  ),
+),
             ),
           ),
           Expanded(

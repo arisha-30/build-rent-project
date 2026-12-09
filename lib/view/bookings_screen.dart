@@ -108,15 +108,17 @@ class _BookingsScreenState extends State<BookingsScreen> {
         return RefreshIndicator(
           onRefresh: controller.fetchBookings,
           child: bookings.isEmpty
-              ? ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  children: const [
-                    SizedBox(height: 150),
-                    Center(
-                      child: Text('No bookings found'),
-                    ),
-                  ],
-                )
+              ?SingleChildScrollView(
+  physics: const AlwaysScrollableScrollPhysics(),
+  child: const Column(
+    children: [
+      SizedBox(height: 150),
+      Center(
+        child: Text('No bookings found'),
+      ),
+    ],
+  ),
+)
               : ListView.builder(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.all(12),

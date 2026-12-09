@@ -71,12 +71,14 @@ class AdminController extends GetxController {
     return !isClosed && version == auth.sessionVersion;
   }
 
-  Map<String, String> headers(String token) => {
-    'Accept': 'application/json',
-    'Content-Type': 'application/json',
-    'Authorization': 'Bearer $token',
-    'ngrok-skip-browser-warning': 'true',
-  };
+  Map<String, String> headers(String token) {
+    return {
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $token',
+      'ngrok-skip-browser-warning': 'true',
+    };
+  }
 
   String cleanError(Object error) {
     return error.toString().replaceFirst('Exception: ', '');
@@ -84,16 +86,20 @@ class AdminController extends GetxController {
 
   String getApiError(http.Response response) {
     try {
-      return jsonDecode(response.body)['error']['message'].toString();
-    } catch (_) {
+      final result = jsonDecode(response.body);
+      return result['error']['message'].toString();
+    } catch (e) {
       return 'Request failed (${response.statusCode}).';
     }
   }
 
   Future<void> fetchDashboard() async {
-    if (!auth.isVendor || isClosed) return;
+    if (!auth.isVendor || isClosed) {
+      return;
+    }
 
-    final request = ++_dashboardRequest;
+    _dashboardRequest++;
+    final request = _dashboardRequest;
     final version = auth.sessionVersion;
 
     isLoading.value = true;
@@ -116,7 +122,8 @@ class AdminController extends GetxController {
         throw Exception(getApiError(response));
       }
 
-      final data = jsonDecode(response.body)['data'];
+      final result = jsonDecode(response.body);
+      final data = result['data'];
 
       equipmentCount.value = data['equipmentCount'] as int;
       pendingRequests.value = data['pendingRequests'] as int;
@@ -126,18 +133,25 @@ class AdminController extends GetxController {
         Map<String, int>.from(data['bookingsByStatus']),
       );
 
-      recentRequests.assignAll(
-        (data['recentRequests'] as List).map(
-          (item) => Booking.fromJson(
-            Map<String, dynamic>.from(item),
-          ),
-        ),
-      );
+      final requests = <Booking>[];
+      final List recentData = data['recentRequests'];
+
+      for (final item in recentData) {
+        final booking = Booking.fromJson(
+          Map<String, dynamic>.from(item),
+        );
+
+        requests.add(booking);
+      }
+
+      recentRequests.assignAll(requests);
+
     } catch (e) {
       if (_isCurrentSession(version) &&
           request == _dashboardRequest) {
         errorMessage.value = cleanError(e);
       }
+
     } finally {
       if (_isCurrentSession(version) &&
           request == _dashboardRequest) {
@@ -146,16 +160,23 @@ class AdminController extends GetxController {
     }
   }
 
-  int get totalBookings =>
-      bookingsByStatus.values.fold<int>(
-        0,
-        (sum, count) => sum + count,
-      );
+  int get totalBookings {
+    int total = 0;
+
+    for (final count in bookingsByStatus.values) {
+      total = total + count;
+    }
+
+    return total;
+  }
 
   Future<void> fetchVendorEquipment() async {
-    if (!auth.isVendor || isClosed) return;
+    if (!auth.isVendor || isClosed) {
+      return;
+    }
 
-    final request = ++_equipmentRequest;
+    _equipmentRequest++;
+    final request = _equipmentRequest;
     final version = auth.sessionVersion;
 
     isEquipmentLoading.value = true;
@@ -167,7 +188,7 @@ class AdminController extends GetxController {
       int page = 1;
       int totalPages = 1;
 
-      do {
+      while (page <= totalPages) {
         final response = await auth.authorizedRequest(
           (token) => http.get(
             Uri.parse(ApiConstants.vendorEquipment).replace(
@@ -191,25 +212,29 @@ class AdminController extends GetxController {
         }
 
         final json = jsonDecode(response.body);
+        final List data = json['data'];
 
-        items.addAll(
-          (json['data'] as List).map(
-            (item) => Equipment.fromJson(
-              Map<String, dynamic>.from(item),
-            ),
-          ),
-        );
+        for (final item in data) {
+          final equipment = Equipment.fromJson(
+            Map<String, dynamic>.from(item),
+          );
+
+          items.add(equipment);
+        }
 
         totalPages = json['meta']['totalPages'] as int;
+
         page++;
-      } while (page <= totalPages);
+      }
 
       vendorEquipment.assignAll(items);
+
     } catch (e) {
       if (_isCurrentSession(version) &&
           request == _equipmentRequest) {
         equipmentError.value = cleanError(e);
       }
+
     } finally {
       if (_isCurrentSession(version) &&
           request == _equipmentRequest) {
@@ -219,21 +244,24 @@ class AdminController extends GetxController {
   }
 
   Equipment? findEquipment(String id) {
-    return vendorEquipment.firstWhereOrNull(
-      (item) => item.id == id,
-    );
+    for (final item in vendorEquipment) {
+      if (item.id == id) {
+        return item;
+      }
+    }
+
+    return null;
   }
 
   void updateEquipmentList(Equipment item) {
-    final index = vendorEquipment.indexWhere(
-      (equipment) => equipment.id == item.id,
-    );
-
-    if (index == -1) {
-      vendorEquipment.insert(0, item);
-    } else {
-      vendorEquipment[index] = item;
+    for (int i = 0; i < vendorEquipment.length; i++) {
+      if (vendorEquipment[i].id == item.id) {
+        vendorEquipment[i] = item;
+        return;
+      }
     }
+
+    vendorEquipment.insert(0, item);
   }
 
   Future<Equipment> fetchEquipmentDetails(String id) async {
@@ -254,11 +282,10 @@ class AdminController extends GetxController {
       throw Exception(getApiError(response));
     }
 
-    final item = Equipment.fromJson(
-      Map<String, dynamic>.from(
-        jsonDecode(response.body)['data'],
-      ),
-    );
+    final result = jsonDecode(response.body);
+    final data = Map<String, dynamic>.from(result['data']);
+
+    final item = Equipment.fromJson(data);
 
     updateEquipmentList(item);
 
@@ -280,13 +307,13 @@ class AdminController extends GetxController {
             headers: headers(token),
             body: body,
           ).timeout(const Duration(seconds: 15));
+        } else {
+          return http.patch(
+            Uri.parse(ApiConstants.vendorEquipmentDetails(id)),
+            headers: headers(token),
+            body: body,
+          ).timeout(const Duration(seconds: 15));
         }
-
-        return http.patch(
-          Uri.parse(ApiConstants.vendorEquipmentDetails(id)),
-          headers: headers(token),
-          body: body,
-        ).timeout(const Duration(seconds: 15));
       },
     );
 
@@ -294,17 +321,24 @@ class AdminController extends GetxController {
       throw Exception('Your session has changed.');
     }
 
-    final expectedStatus = id == null ? 201 : 200;
+    int expectedStatus;
+
+    if (id == null) {
+      expectedStatus = 201;
+    } else {
+      expectedStatus = 200;
+    }
 
     if (response.statusCode != expectedStatus) {
       throw Exception(getApiError(response));
     }
 
-    final item = Equipment.fromJson(
-      Map<String, dynamic>.from(
-        jsonDecode(response.body)['data'],
-      ),
+    final result = jsonDecode(response.body);
+    final equipmentData = Map<String, dynamic>.from(
+      result['data'],
     );
+
+    final item = Equipment.fromJson(equipmentData);
 
     updateEquipmentList(item);
 
@@ -317,7 +351,9 @@ class AdminController extends GetxController {
     Equipment item,
     bool available,
   ) async {
-    if (busyEquipment.contains(item.id)) return;
+    if (busyEquipment.contains(item.id)) {
+      return;
+    }
 
     final version = auth.sessionVersion;
 
@@ -330,17 +366,28 @@ class AdminController extends GetxController {
       );
 
       if (_isCurrentSession(version)) {
+        String message;
+
+        if (available) {
+          message = 'Equipment is now available.';
+        } else {
+          message = 'Equipment is now unavailable.';
+        }
+
         Get.snackbar(
           'Equipment updated',
-          available
-              ? 'Equipment is now available.'
-              : 'Equipment is now unavailable.',
+          message,
         );
       }
+
     } catch (e) {
       if (_isCurrentSession(version)) {
-        Get.snackbar('Unable to update', cleanError(e));
+        Get.snackbar(
+          'Unable to update',
+          cleanError(e),
+        );
       }
+
     } finally {
       if (_isCurrentSession(version)) {
         busyEquipment.remove(item.id);
@@ -349,111 +396,208 @@ class AdminController extends GetxController {
   }
 
   Future<void> refreshAfterEquipmentChange() async {
-    final version = auth.sessionVersion;
+  final version = auth.sessionVersion;
 
-    await fetchVendorEquipment();
+  await fetchVendorEquipment();
 
-    if (!_isCurrentSession(version)) return;
-
-    await fetchDashboard();
-
-    if (!_isCurrentSession(version)) return;
-
-    if (Get.isRegistered<HomeController>()) {
-      await Get.find<HomeController>().fetchEquipment();
-    }
+  if (!_isCurrentSession(version)) {
+    return;
   }
 
-  Future<void> fetchVendorBookings() async {
-    if (!auth.isVendor || isClosed) return;
+  await fetchDashboard();
 
-    final version = auth.sessionVersion;
-    final request = ++_bookingRequest;
+  if (!_isCurrentSession(version)) {
+    return;
+  }
 
-    isBookingsLoading.value = true;
-    bookingError.value = '';
+  if (Get.isRegistered<HomeController>()) {
+    final home = Get.find<HomeController>();
+    await home.fetchEquipment();
+  }
+}
 
-    try {
-      final items = <Booking>[];
+Future<void> fetchVendorBookings() async {
+  if (!auth.isVendor || isClosed) {
+    return;
+  }
 
-      int page = 1;
-      int totalPages = 1;
+  final version = auth.sessionVersion;
 
-      do {
-        final response = await auth.authorizedRequest(
-          (token) => http.get(
-            Uri.parse(ApiConstants.vendorBookings).replace(
-              queryParameters: {
-                'page': page.toString(),
-                'limit': '100',
-              },
-            ),
-            headers: headers(token),
-          ).timeout(const Duration(seconds: 15)),
-        );
+  _bookingRequest++;
+  final request = _bookingRequest;
 
-        if (!_isCurrentSession(version) ||
-            request != _bookingRequest) {
-          return;
-        }
+  isBookingsLoading.value = true;
+  bookingError.value = '';
 
-        if (response.statusCode != 200) {
-          throw Exception(getApiError(response));
-        }
+  try {
+    final items = <Booking>[];
 
-        final json = jsonDecode(response.body);
+    int page = 1;
+    int totalPages = 1;
 
-        items.addAll(
-          (json['data'] as List).map(
-            (item) => Booking.fromJson(
-              Map<String, dynamic>.from(item),
-            ),
+    while (page <= totalPages) {
+      final response = await auth.authorizedRequest(
+        (token) => http.get(
+          Uri.parse(ApiConstants.vendorBookings).replace(
+            queryParameters: {
+              'page': page.toString(),
+              'limit': '100',
+            },
           ),
+          headers: headers(token),
+        ).timeout(const Duration(seconds: 15)),
+      );
+
+      if (!_isCurrentSession(version) ||
+          request != _bookingRequest) {
+        return;
+      }
+
+      if (response.statusCode != 200) {
+        throw Exception(getApiError(response));
+      }
+
+      final json = jsonDecode(response.body);
+      final List data = json['data'];
+
+      for (final item in data) {
+        final booking = Booking.fromJson(
+          Map<String, dynamic>.from(item),
         );
 
-        totalPages = json['meta']['totalPages'] as int;
-        page++;
-      } while (page <= totalPages);
+        items.add(booking);
+      }
 
-      vendorBookings.assignAll(items);
-    } catch (e) {
-      if (_isCurrentSession(version) &&
-          request == _bookingRequest) {
-        bookingError.value = cleanError(e);
-      }
-    } finally {
-      if (_isCurrentSession(version) &&
-          request == _bookingRequest) {
-        isBookingsLoading.value = false;
-      }
+      totalPages = json['meta']['totalPages'] as int;
+      page++;
+    }
+
+    vendorBookings.assignAll(items);
+
+  } catch (e) {
+    if (_isCurrentSession(version) &&
+        request == _bookingRequest) {
+      bookingError.value = cleanError(e);
+    }
+
+  } finally {
+    if (_isCurrentSession(version) &&
+        request == _bookingRequest) {
+      isBookingsLoading.value = false;
+    }
+  }
+}
+
+Booking? findBooking(String id) {
+  for (final booking in vendorBookings) {
+    if (booking.id == id) {
+      return booking;
     }
   }
 
-  Booking? findBooking(String id) {
-    return vendorBookings.firstWhereOrNull(
-      (booking) => booking.id == id,
-    );
-  }
+  return null;
+}
 
-  void updateBookingList(Booking booking) {
-    final index = vendorBookings.indexWhere(
-      (item) => item.id == booking.id,
-    );
-
-    if (index == -1) {
-      vendorBookings.insert(0, booking);
-    } else {
-      vendorBookings[index] = booking;
+void updateBookingList(Booking booking) {
+  for (int i = 0; i < vendorBookings.length; i++) {
+    if (vendorBookings[i].id == booking.id) {
+      vendorBookings[i] = booking;
+      return;
     }
   }
 
-  Future<Booking> fetchBookingDetails(String id) async {
-    final version = auth.sessionVersion;
+  vendorBookings.insert(0, booking);
+}
 
+Future<Booking> fetchBookingDetails(String id) async {
+  final version = auth.sessionVersion;
+
+  final response = await auth.authorizedRequest(
+    (token) => http.get(
+      Uri.parse(ApiConstants.vendorBookingDetails(id)),
+      headers: headers(token),
+    ).timeout(const Duration(seconds: 15)),
+  );
+
+  if (!_isCurrentSession(version)) {
+    throw Exception('Your session has changed.');
+  }
+
+  if (response.statusCode != 200) {
+    throw Exception(getApiError(response));
+  }
+
+  final result = jsonDecode(response.body);
+  final data = Map<String, dynamic>.from(result['data']);
+
+  final booking = Booking.fromJson(data);
+
+  updateBookingList(booking);
+
+  return booking;
+}
+
+List<Booking> get requests {
+  final filteredBookings = <Booking>[];
+
+  for (final booking in vendorBookings) {
+    if (requestFilter.value == 'All' ||
+        booking.status == requestFilter.value) {
+      filteredBookings.add(booking);
+    }
+  }
+
+  return filteredBookings;
+}
+
+List<Booking> get rentals {
+  final query = search.value.trim().toLowerCase();
+
+  final filteredBookings = <Booking>[];
+
+  for (final booking in vendorBookings) {
+    bool matchesStatus =
+        rentalFilter.value == 'All' ||
+        booking.status == rentalFilter.value;
+
+    String searchText =
+        '${booking.equipment.name} ${booking.customerEmail}'
+            .toLowerCase();
+
+    bool matchesSearch = searchText.contains(query);
+
+    if (matchesStatus && matchesSearch) {
+      filteredBookings.add(booking);
+    }
+  }
+
+  return filteredBookings;
+}
+
+Future<Booking> updateBooking(
+  String id,
+  String status,
+) async {
+  if (!auth.isVendor || isClosed) {
+    throw Exception('Please sign in as a vendor.');
+  }
+
+  if (busyBookings.contains(id)) {
+    throw Exception('Booking update already in progress.');
+  }
+
+  final version = auth.sessionVersion;
+
+  busyBookings.add(id);
+
+  try {
     final response = await auth.authorizedRequest(
-      (token) => http.get(
-        Uri.parse(ApiConstants.vendorBookingDetails(id)),
+      (token) => http.patch(
+        Uri.parse(ApiConstants.updateBookingStatus(id)),
         headers: headers(token),
+        body: jsonEncode({
+          'status': status,
+        }),
       ).timeout(const Duration(seconds: 15)),
     );
 
@@ -465,96 +609,37 @@ class AdminController extends GetxController {
       throw Exception(getApiError(response));
     }
 
-    final booking = Booking.fromJson(
-      Map<String, dynamic>.from(
-        jsonDecode(response.body)['data'],
-      ),
-    );
+    final result = jsonDecode(response.body);
+    final data = Map<String, dynamic>.from(result['data']);
+
+    final booking = Booking.fromJson(data);
 
     updateBookingList(booking);
 
-    return booking;
-  }
+    await fetchVendorBookings();
 
-  List<Booking> get requests {
-    return vendorBookings.where(
-      (booking) =>
-          requestFilter.value == 'All' ||
-          booking.status == requestFilter.value,
-    ).toList();
-  }
-
-  List<Booking> get rentals {
-    final query = search.value.trim().toLowerCase();
-
-    return vendorBookings.where(
-      (booking) =>
-          (rentalFilter.value == 'All' ||
-              booking.status == rentalFilter.value) &&
-          '${booking.equipment.name} ${booking.customerEmail}'
-              .toLowerCase()
-              .contains(query),
-    ).toList();
-  }
-
-  Future<Booking> updateBooking(
-    String id,
-    String status,
-  ) async {
-    if (!auth.isVendor || isClosed) {
-      throw Exception('Please sign in as a vendor.');
+    if (!_isCurrentSession(version)) {
+      throw Exception('Your session has changed.');
     }
 
-    if (busyBookings.contains(id)) {
-      throw Exception('Booking update already in progress.');
+    await fetchDashboard();
+
+    if (!_isCurrentSession(version)) {
+      throw Exception('Your session has changed.');
     }
 
-    final version = auth.sessionVersion;
+    final updatedBooking = findBooking(id);
 
-    busyBookings.add(id);
+    if (updatedBooking != null) {
+      return updatedBooking;
+    } else {
+      return booking;
+    }
 
-    try {
-      final response = await auth.authorizedRequest(
-        (token) => http.patch(
-          Uri.parse(ApiConstants.updateBookingStatus(id)),
-          headers: headers(token),
-          body: jsonEncode({'status': status}),
-        ).timeout(const Duration(seconds: 15)),
-      );
-
-      if (!_isCurrentSession(version)) {
-        throw Exception('Your session has changed.');
-      }
-
-      if (response.statusCode != 200) {
-        throw Exception(getApiError(response));
-      }
-
-      final booking = Booking.fromJson(
-        Map<String, dynamic>.from(
-          jsonDecode(response.body)['data'],
-        ),
-      );
-
-      updateBookingList(booking);
-
-      await fetchVendorBookings();
-
-      if (!_isCurrentSession(version)) {
-        throw Exception('Your session has changed.');
-      }
-
-      await fetchDashboard();
-
-      if (!_isCurrentSession(version)) {
-        throw Exception('Your session has changed.');
-      }
-
-      return findBooking(id) ?? booking;
-    } finally {
-      if (_isCurrentSession(version)) {
-        busyBookings.remove(id);
-      }
+  } finally {
+    if (_isCurrentSession(version)) {
+      busyBookings.remove(id);
     }
   }
+}
 }

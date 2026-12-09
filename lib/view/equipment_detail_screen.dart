@@ -74,19 +74,7 @@ class EquipmentDetailScreen extends StatelessWidget {
                             height: 230,
                             width: double.infinity,
                             fit: BoxFit.cover,
-                            loadingBuilder: (context, child, progress) {
-                              if (progress == null) {
-                                return child;
-                              }
-
-                              return const SizedBox(
-                                height: 230,
-                                width: double.infinity,
-                                child: Center(
-                                  child: CircularProgressIndicator(),
-                                ),
-                              );
-                            },
+                           
                             errorBuilder: (context, error, stackTrace) {
                               return Image.asset(
                                 selectedItem.image,

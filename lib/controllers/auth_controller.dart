@@ -19,7 +19,9 @@ class AuthException implements Exception {
 }
 
 class AuthController extends GetxController {
-  static AuthController get instance => Get.find<AuthController>();
+  static AuthController get instance {
+    return Get.find<AuthController>();
+  }
 
   final currentAccount = Rxn<Account>();
   final isAdmin = false.obs;
@@ -34,14 +36,17 @@ class AuthController extends GetxController {
 
   int sessionVersion = 0;
 
-  bool get isVendor =>
-      currentAccount.value?.role == AccountRole.vendor;
+  bool get isVendor {
+    return currentAccount.value?.role == AccountRole.vendor;
+  }
 
-  Map<String, String> get jsonHeaders => {
-    'Accept': 'application/json',
-    'Content-Type': 'application/json',
-    'ngrok-skip-browser-warning': 'true',
-  };
+  Map<String, String> get jsonHeaders {
+    return {
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+      'ngrok-skip-browser-warning': 'true',
+    };
+  }
 
   void _saveTokens(Map<String, dynamic> data) {
     final newAccessToken = data['accessToken'] as String;
@@ -50,10 +55,16 @@ class AuthController extends GetxController {
 
     accessToken = newAccessToken;
     refreshToken = newRefreshToken;
-    _expiresAt = DateTime.now().add(Duration(seconds: expiresIn));
+
+    _expiresAt = DateTime.now().add(
+      Duration(seconds: expiresIn),
+    );
   }
 
-  Future<bool> authenticate(String email, String password) async {
+  Future<bool> authenticate(
+    String email,
+    String password,
+  ) async {
     error.value = '';
 
     try {
@@ -69,7 +80,9 @@ class AuthController extends GetxController {
       final result = jsonDecode(response.body);
 
       if (response.statusCode != 200) {
-        error.value = result['error']?['message'] ?? 'Login failed.';
+        error.value =
+            result['error']?['message'] ?? 'Login failed.';
+
         return false;
       }
 
@@ -85,13 +98,17 @@ class AuthController extends GetxController {
       isAdmin.value = account.role == AccountRole.vendor;
 
       return true;
+
     } on TimeoutException {
       error.value = 'Request timed out. Please try again.';
+
     } on http.ClientException {
       error.value = 'Check your backend and ngrok connection.';
+
     } on FormatException {
       error.value = 'Invalid server response.';
-    } catch (_) {
+
+    } catch (e) {
       error.value = 'Unable to sign in. Please try again.';
     }
 
@@ -130,27 +147,34 @@ class AuthController extends GetxController {
       final account = Account.fromJson(data['account']);
 
       try {
+        final logoutHeaders = jsonHeaders;
+
+        logoutHeaders['Authorization'] =
+            'Bearer ${data['accessToken']}';
+
         await http.post(
           Uri.parse(ApiConstants.logout),
-          headers: {
-            ...jsonHeaders,
-            'Authorization': 'Bearer ${data['accessToken']}',
-          },
+          headers: logoutHeaders,
         ).timeout(const Duration(seconds: 15));
+
       } catch (_) {}
 
       return account;
+
     } on AuthException {
       rethrow;
+
     } on TimeoutException {
       throw const AuthException(
         'Request timed out. Check before registering again.',
       );
+
     } on http.ClientException {
       throw const AuthException(
         'Check your backend and ngrok connection.',
       );
-    } catch (_) {
+
+    } catch (e) {
       throw const AuthException(
         'Unable to register. Please try again.',
       );
@@ -163,10 +187,14 @@ class AuthController extends GetxController {
     }
 
     final request = _performRefresh();
+
     _refreshRequest = request;
 
     try {
-      return await request;
+      final refreshed = await request;
+
+      return refreshed;
+
     } finally {
       if (identical(_refreshRequest, request)) {
         _refreshRequest = null;
@@ -178,7 +206,9 @@ class AuthController extends GetxController {
     final token = refreshToken;
     final version = sessionVersion;
 
-    if (token == null || token.isEmpty) return false;
+    if (token == null || token.isEmpty) {
+      return false;
+    }
 
     try {
       final response = await http.post(
@@ -189,19 +219,25 @@ class AuthController extends GetxController {
         }),
       ).timeout(const Duration(seconds: 15));
 
-      if (version != sessionVersion ||
-          response.statusCode != 200) {
+      if (version != sessionVersion) {
         return false;
       }
 
+      if (response.statusCode != 200) {
+        return false;
+      }
+
+      final result = jsonDecode(response.body);
+
       final data = Map<String, dynamic>.from(
-        jsonDecode(response.body)['data'],
+        result['data'],
       );
 
       _saveTokens(data);
 
       return true;
-    } catch (_) {
+
+    } catch (e) {
       return false;
     }
   }
@@ -222,16 +258,18 @@ class AuthController extends GetxController {
 
       if (!refreshed) {
         _endSession();
+
         throw Exception('Please sign in again.');
       }
     }
 
     final expiry = _expiresAt;
 
-    if (expiry == null ||
-        DateTime.now()
-            .add(const Duration(seconds: 30))
-            .isAfter(expiry)) {
+    final currentTime = DateTime.now().add(
+      const Duration(seconds: 30),
+    );
+
+    if (expiry == null || currentTime.isAfter(expiry)) {
       final refreshed = await refreshAccessToken();
 
       if (version != sessionVersion) {
@@ -240,7 +278,10 @@ class AuthController extends GetxController {
 
       if (!refreshed) {
         _endSession();
-        throw Exception('Session expired. Please sign in again.');
+
+        throw Exception(
+          'Session expired. Please sign in again.',
+        );
       }
     }
 
@@ -251,6 +292,7 @@ class AuthController extends GetxController {
     Future<http.Response> Function(String token) request,
   ) async {
     final version = sessionVersion;
+
     final token = await getValidAccessToken();
 
     if (version != sessionVersion) {
@@ -267,8 +309,13 @@ class AuthController extends GetxController {
       return response;
     }
 
-    final refreshed =
-        accessToken != token || await refreshAccessToken();
+    bool refreshed;
+
+    if (accessToken != token) {
+      refreshed = true;
+    } else {
+      refreshed = await refreshAccessToken();
+    }
 
     if (version != sessionVersion) {
       throw Exception('Your session has changed.');
@@ -276,7 +323,10 @@ class AuthController extends GetxController {
 
     if (!refreshed) {
       _endSession();
-      throw Exception('Session expired. Please sign in again.');
+
+      throw Exception(
+        'Session expired. Please sign in again.',
+      );
     }
 
     response = await request(accessToken!);
@@ -287,119 +337,133 @@ class AuthController extends GetxController {
 
     if (response.statusCode == 401) {
       _endSession();
-      throw Exception('Session expired. Please sign in again.');
+
+      throw Exception(
+        'Session expired. Please sign in again.',
+      );
     }
 
     return response;
   }
-
   Future<void> fetchProfile() async {
-    final version = sessionVersion;
+  final version = sessionVersion;
 
-    final response = await authorizedRequest(
-      (token) => http.get(
+  final response = await authorizedRequest(
+    (token) {
+      final headers = jsonHeaders;
+      headers['Authorization'] = 'Bearer $token';
+
+      return http.get(
         Uri.parse(ApiConstants.profile),
-        headers: {
-          ...jsonHeaders,
-          'Authorization': 'Bearer $token',
-        },
-      ).timeout(const Duration(seconds: 15)),
-    );
+        headers: headers,
+      ).timeout(const Duration(seconds: 15));
+    },
+  );
 
-    if (version != sessionVersion) return;
-
-    if (response.statusCode != 200) {
-      throw Exception('Unable to load profile.');
-    }
-
-    final account = Account.fromJson(
-      jsonDecode(response.body)['data'],
-    );
-
-    currentAccount.value = account;
-    isAdmin.value = account.role == AccountRole.vendor;
+  if (version != sessionVersion) {
+    return;
   }
 
-  Future<void> logout() async {
-    if (isLoggingOut.value) return;
+  if (response.statusCode != 200) {
+    throw Exception('Unable to load profile.');
+  }
 
-    isLoggingOut.value = true;
+  final result = jsonDecode(response.body);
+  final account = Account.fromJson(result['data']);
 
-    final version = sessionVersion;
-    bool serverLogout = false;
+  currentAccount.value = account;
+  isAdmin.value = account.role == AccountRole.vendor;
+}
 
-    try {
-      if (currentAccount.value != null) {
-        final response = await authorizedRequest(
-          (token) => http.post(
+Future<void> logout() async {
+  if (isLoggingOut.value) {
+    return;
+  }
+
+  isLoggingOut.value = true;
+
+  final version = sessionVersion;
+  bool serverLogout = false;
+
+  try {
+    if (currentAccount.value != null) {
+      final response = await authorizedRequest(
+        (token) {
+          final headers = jsonHeaders;
+          headers['Authorization'] = 'Bearer $token';
+
+          return http.post(
             Uri.parse(ApiConstants.logout),
-            headers: {
-              ...jsonHeaders,
-              'Authorization': 'Bearer $token',
-            },
-          ).timeout(const Duration(seconds: 15)),
+            headers: headers,
+          ).timeout(const Duration(seconds: 15));
+        },
+      );
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300) {
+        serverLogout = true;
+      }
+    }
+  } catch (_) {
+    // Local logout will still be performed.
+  } finally {
+    if (version == sessionVersion) {
+      _endSession();
+
+      if (!serverLogout) {
+        Get.snackbar(
+          'Signed out',
+          'Local session cleared. Server logout could not be confirmed.',
         );
-
-        serverLogout =
-            response.statusCode >= 200 &&
-            response.statusCode < 300;
       }
-    } catch (_) {
-    } finally {
-      if (version == sessionVersion) {
-        _endSession();
-
-        if (!serverLogout) {
-          Get.snackbar(
-            'Signed out',
-            'Local session cleared. Server logout could not be confirmed.',
-          );
-        }
-      }
-
-      isLoggingOut.value = false;
-    }
-  }
-
-  void _endSession() {
-    sessionVersion++;
-
-    accessToken = null;
-    refreshToken = null;
-    _expiresAt = null;
-    _refreshRequest = null;
-
-    _clearAccountState();
-
-    currentAccount.value = null;
-    isAdmin.value = false;
-
-    Get.offAll(() => const LoginScreen());
-  }
-
-  void _clearAccountState() {
-    if (Get.isRegistered<HomeController>()) {
-      final home = Get.find<HomeController>();
-
-      home.favoritePhotos.clear();
-      home.search.value = '';
-      home.category.value = 'All';
     }
 
-    if (Get.isRegistered<BookingsListController>()) {
-      final bookings = Get.find<BookingsListController>();
-
-      bookings.bookings.clear();
-      bookings.selectedFilter.value = 'All';
-    }
-
-    if (Get.isRegistered<AdminController>()) {
-      final admin = Get.find<AdminController>();
-
-      admin.tab.value = 0;
-      admin.requestFilter.value = 'Pending';
-      admin.rentalFilter.value = 'All';
-      admin.search.value = '';
-    }
+    isLoggingOut.value = false;
   }
 }
+
+void _endSession() {
+  sessionVersion++;
+
+  accessToken = null;
+  refreshToken = null;
+  _expiresAt = null;
+  _refreshRequest = null;
+
+  _clearAccountState();
+
+  currentAccount.value = null;
+  isAdmin.value = false;
+
+  Get.offAll(() => const LoginScreen());
+}
+
+void _clearAccountState() {
+  if (Get.isRegistered<HomeController>()) {
+    final home = Get.find<HomeController>();
+
+    home.favoritePhotos.clear();
+    home.search.value = '';
+    home.category.value = 'All';
+  }
+
+  if (Get.isRegistered<BookingsListController>()) {
+    final bookings = Get.find<BookingsListController>();
+
+    bookings.bookings.clear();
+    bookings.selectedFilter.value = 'All';
+  }
+
+  if (Get.isRegistered<AdminController>()) {
+    final admin = Get.find<AdminController>();
+
+    admin.tab.value = 0;
+    admin.requestFilter.value = 'Pending';
+    admin.rentalFilter.value = 'All';
+    admin.search.value = '';
+  }
+}
+
+  // Keep your remaining existing functions here.
+}
+ 

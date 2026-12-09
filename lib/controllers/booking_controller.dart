@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:get/get.dart';
@@ -22,7 +21,9 @@ class BookingController extends GetxController {
   final startDate = DateTime.now().obs;
   final endDate = DateTime.now().obs;
 
-  bool get isDisabled => isLoading.value || isSubmitted.value;
+  bool get isDisabled {
+    return isLoading.value || isSubmitted.value;
+  }
 
   int get duration {
     final start = DateTime.utc(
@@ -40,7 +41,9 @@ class BookingController extends GetxController {
     return end.difference(start).inDays + 1;
   }
 
-  int get totalAmount => duration * pricePerDay;
+  int get totalAmount {
+    return duration * pricePerDay;
+  }
 
   String formatDate(DateTime date) {
     const months = [
@@ -53,7 +56,9 @@ class BookingController extends GetxController {
   }
 
   void updateStartDate(DateTime date) {
-    if (isDisabled) return;
+    if (isDisabled) {
+      return;
+    }
 
     startDate.value = date;
 
@@ -63,15 +68,21 @@ class BookingController extends GetxController {
   }
 
   void updateEndDate(DateTime date) {
-    if (isDisabled) return;
-
-    if (!date.isBefore(startDate.value)) {
-      endDate.value = date;
+    if (isDisabled) {
+      return;
     }
+
+    if (date.isBefore(startDate.value)) {
+      return;
+    }
+
+    endDate.value = date;
   }
 
   Future<void> confirmBooking(Equipment equipment) async {
-    if (isDisabled) return;
+    if (isDisabled) {
+      return;
+    }
 
     if (duration < 1 || duration > 365) {
       Get.snackbar(
@@ -84,13 +95,17 @@ class BookingController extends GetxController {
     isLoading.value = true;
 
     try {
-      final booking = await BookingsListController.instance.addBooking(
+      final controller = BookingsListController.instance;
+
+      final booking = await controller.addBooking(
         equipment: equipment,
         startDate: startDate.value,
         endDate: endDate.value,
       );
 
-      if (isClosed) return;
+      if (isClosed) {
+        return;
+      }
 
       isSubmitted.value = true;
 
@@ -99,20 +114,23 @@ class BookingController extends GetxController {
         'Status: ${booking.status}\n'
         'Total: ${Equipment.money(booking.totalAmount)}',
       );
+
     } on TimeoutException {
-      if (isClosed) return;
+      if (!isClosed) {
+        Get.snackbar(
+          'Request timed out',
+          'Check My Bookings before submitting again.',
+        );
+      }
 
-      Get.snackbar(
-        'Request timed out',
-        'Check My Bookings before submitting again.',
-      );
     } catch (e) {
-      if (isClosed) return;
+      if (!isClosed) {
+        Get.snackbar(
+          'Unable to book',
+          e.toString().replaceFirst('Exception: ', ''),
+        );
+      }
 
-      Get.snackbar(
-        'Unable to book',
-        e.toString().replaceFirst('Exception: ', ''),
-      );
     } finally {
       if (!isClosed) {
         isLoading.value = false;

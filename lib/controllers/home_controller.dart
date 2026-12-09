@@ -88,16 +88,25 @@ class HomeController extends GetxController {
     }
   }
 
-  List<Equipment> get equipment => equipmentList
-      .where(
-        (e) =>
-            (category.value == 'All' ||
-                e.category == category.value) &&
-            e.name.toLowerCase().contains(
-              search.value.toLowerCase(),
-            ),
-      )
-      .toList();
+List<Equipment> get equipment {
+  List<Equipment> filteredItems = [];
+
+  for (final item in equipmentList) {
+    bool matchesCategory =
+        category.value == 'All' ||
+        item.category == category.value;
+
+    bool matchesSearch = item.name.toLowerCase().contains(
+      search.value.toLowerCase(),
+    );
+
+    if (matchesCategory && matchesSearch) {
+      filteredItems.add(item);
+    }
+  }
+
+  return filteredItems;
+}
 
   bool isSaved(Equipment item) =>
       favoritePhotos.contains(item.id);
